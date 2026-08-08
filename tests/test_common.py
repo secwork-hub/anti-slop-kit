@@ -247,6 +247,16 @@ class TestRunLinter(unittest.TestCase):
 
             self.assertIn("total_per100w", result)
 
+    def test_run_linter_german_and_french(self):
+        """de and fr are registered and their linters answer --json (#265)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            test_file = Path(tmp) / "test.md"
+            test_file.write_text("Der Server startet den Dienst.\n", encoding="utf-8")
+
+            for lang in ("de", "fr"):
+                result = common.run_linter(lang, str(test_file))
+                self.assertIn("total_per100w", result)
+
 
 if __name__ == '__main__':
     unittest.main()

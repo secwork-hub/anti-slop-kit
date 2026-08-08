@@ -132,6 +132,17 @@ class TestValidateRewrite(unittest.TestCase):
         self.assertEqual(result["lang"], "es")
         self.assertEqual(result["verdict"], "accept")
 
+    def test_german_rewrite_returns_a_verdict(self):
+        """de used to crash validate_rewrite with a KeyError (#265)."""
+        original = "Der Server startet den Dienst.\n"
+        rewrite = "Der Server startet den Dienst neu.\n"
+
+        result = rewrite_tool.validate_rewrite(original, rewrite, lang="de")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["lang"], "de")
+        self.assertEqual(result["verdict"], "accept")
+
     def test_russian_text_detection(self):
         """Test validate_rewrite with Russian text."""
         original = "# Тест\n\nЭто русский текст."

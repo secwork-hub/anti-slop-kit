@@ -25,6 +25,7 @@ LINTERS = {
     "de": KIT_ROOT / "de" / "de-ste-lint.py",
     "en": KIT_ROOT / "en" / "ste-lint.py",
     "es": KIT_ROOT / "es" / "es-ste-lint.py",
+    "fr": KIT_ROOT / "fr" / "fr-ste-lint.py",
     "ru": KIT_ROOT / "ru" / "ru-ste-lint.py",
 }
 

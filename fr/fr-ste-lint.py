@@ -102,7 +102,9 @@ def lint_file(path):
         'path': str(path),
         'words': word_count,
         'violations': len(violations),
+        'total': len(violations),
         'score': round(score, 2),
+        'total_per100w': round(score, 2),
         'findings': violations
     }
 

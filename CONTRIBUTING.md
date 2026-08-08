@@ -10,12 +10,12 @@ These come from `AGENTS.md`, restated for humans:
 
 1. **Standard library only.** The linters must keep working when a skill
    directory is copied as a unit. No third-party imports, ever.
-2. **The two linters are edited by hand.** `en/ste-lint.py` and
-   `ru/ru-ste-lint.py` duplicate structure on purpose. Do not extract a shared
-   module; a change lands in both files or in neither.
+2. **The linters are edited by hand.** `en/ste-lint.py`,
+   `ru/ru-ste-lint.py` and the es/de/fr linters duplicate structure on purpose.
+   Do not extract a shared module; a change lands in every linter it applies to.
 3. **A rule change ships with a test in the same commit.** No test, no merge.
 4. **Do not tune the sample texts to improve scores.** The files under
-   `en/samples/` and `ru/samples/` pin linter behaviour. Making the baseline
+   the five `*/samples/` directories pin linter behaviour. Making the baseline
    score worse or the clean sample score better by editing the text is gaming
    the fixture, not improving the tool.
 5. **Do not change the linter output format.** `evals/score.py`,
@@ -38,7 +38,7 @@ These come from `AGENTS.md`, restated for humans:
    the list.
 3. Add the word and, where a canned rewrite exists, add it to `REPLACE` so
    `--explain` can suggest the fix.
-4. Make the same class of change in the other linter if an equivalent exists.
+4. Make the same class of change in the other linters where an equivalent exists.
 5. Add a test in the same commit.
 
 ## How to report a false positive

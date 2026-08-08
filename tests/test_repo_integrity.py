@@ -143,5 +143,20 @@ class ScanCoverage(unittest.TestCase):
             self.assertIn(d, mod.SCAN_DIRS)
 
 
+class GateCoversEveryLanguage(unittest.TestCase):
+    """The gate must pin every clean sample (#262).
+
+    de and fr have had clean samples since the phase-2 language work, but
+    check.sh never ran them: their rule sets could drift silently.
+    """
+
+    def test_the_gate_pins_every_clean_sample(self):
+        text = (ROOT / "scripts" / "check.sh").read_text(encoding="utf-8")
+        for sample in ("en/samples/ste.md", "ru/samples/utr.md",
+                       "es/samples/skill.md", "de/samples/ste.md",
+                       "fr/samples/ste.md"):
+            self.assertIn("--max 2 " + sample, text)
+
+
 if __name__ == "__main__":
     unittest.main()

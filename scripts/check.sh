@@ -55,10 +55,19 @@ if [ "$target" != tests ]; then
 	step 'the clean Spanish sample must stay clean'
 	"$python_bin" es/es-ste-lint.py --max 2 es/samples/skill.md
 
+	# no format_args on these lines: de/fr have no --format flag
+	step 'the clean German sample must stay clean'
+	"$python_bin" de/de-ste-lint.py --max 2 de/samples/ste.md
+
+	step 'the clean French sample must stay clean'
+	"$python_bin" fr/fr-ste-lint.py --max 2 fr/samples/ste.md
+
 	step 'baseline scores, for the log'
 	"$python_bin" en/ste-lint.py en/samples/baseline.md
 	"$python_bin" ru/ru-ste-lint.py ru/samples/baseline.md
 	"$python_bin" es/es-ste-lint.py es/samples/baseline.md
+	"$python_bin" de/de-ste-lint.py de/samples/baseline.md
+	"$python_bin" fr/fr-ste-lint.py fr/samples/baseline.md
 fi
 
 printf '\nAll checks passed.\n'

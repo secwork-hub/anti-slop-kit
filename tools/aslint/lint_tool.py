@@ -101,9 +101,9 @@ def main(argv):
             use_stdin = True
         elif a == "--lang":
             i += 1
-            if i >= len(argv) or argv[i] not in ("en", "ru", "es"):
+            if i >= len(argv) or argv[i] not in ("en", "ru", "es", "de", "fr"):
                 emit({"ok": False, "tool": "lint",
-                      "error": "--lang needs en, ru or es"})
+                      "error": "--lang needs en, ru, es, de or fr"})
                 return 2
             lang = argv[i]
         elif a == "--rules":

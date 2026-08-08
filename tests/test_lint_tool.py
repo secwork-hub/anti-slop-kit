@@ -138,6 +138,15 @@ class TestMainFunction(WithTmpDir):
 
         self.assertEqual(result, 0)
 
+    def test_main_with_spanish_lang(self):
+        """--lang es is accepted and routes to the Spanish linter (#252)."""
+        test_file = self.tmp_path / "test.md"
+        test_file.write_text("El servidor inicia el servicio.\n", encoding="utf-8")
+
+        result = lint_tool.main(["--lang", "es", str(test_file)])
+
+        self.assertEqual(result, 0)
+
     def test_main_with_invalid_lang(self):
         """Test main() with invalid language."""
         test_file = self.tmp_path / "test.md"

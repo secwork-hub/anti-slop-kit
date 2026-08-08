@@ -49,9 +49,9 @@ def main(argv: list[str]) -> int:
         a = argv[i]
         if a == "--lang":
             i += 1
-            if i >= len(argv) or argv[i] not in ("en", "ru"):
+            if i >= len(argv) or argv[i] not in ("en", "ru", "es"):
                 emit({"ok": False, "tool": "validate_rewrite",
-                      "error": "--lang needs en or ru"})
+                      "error": "--lang needs en, ru or es"})
                 return 2
             lang = argv[i]
         elif a in ("-h", "--help"):

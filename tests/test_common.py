@@ -181,6 +181,14 @@ class TestLintText(unittest.TestCase):
         self.assertEqual(lang, "ru")
         self.assertIsInstance(result, dict)
 
+    def test_lint_text_spanish_explicit_lang(self):
+        """es routes to the Spanish linter when asked explicitly (#252)."""
+        text = "El servidor inicia el servicio tras el reinicio.\n"
+        lang, result = common.lint_text(text, lang="es")
+
+        self.assertEqual(lang, "es")
+        self.assertIn("total_per100w", result)
+
 
 class TestEmit(unittest.TestCase):
     """Tests for emit function."""
@@ -228,6 +236,16 @@ class TestRunLinter(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "unknown language"):
                 common.run_linter("invalid", str(test_file))
+
+    def test_run_linter_spanish(self):
+        """es is registered and its linter answers --json (#252)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            test_file = Path(tmp) / "test.md"
+            test_file.write_text("El servidor inicia el servicio.\n", encoding="utf-8")
+
+            result = common.run_linter("es", str(test_file))
+
+            self.assertIn("total_per100w", result)
 
 
 if __name__ == '__main__':

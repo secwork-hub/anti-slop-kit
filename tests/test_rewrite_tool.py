@@ -121,6 +121,17 @@ class TestValidateRewrite(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["lang"], "en")
 
+    def test_spanish_explicit_language(self):
+        """validate_rewrite works with explicit lang="es" (#252)."""
+        original = "El servidor inicia el servicio.\n"
+        rewrite = "El servidor reinicia el servicio.\n"
+
+        result = rewrite_tool.validate_rewrite(original, rewrite, lang="es")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["lang"], "es")
+        self.assertEqual(result["verdict"], "accept")
+
     def test_russian_text_detection(self):
         """Test validate_rewrite with Russian text."""
         original = "# Тест\n\nЭто русский текст."

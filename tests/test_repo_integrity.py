@@ -13,6 +13,7 @@ The guards in test_linters.py cover five named files. These cover the
 whole tree, so a new file is protected the day it is added rather than
 the day someone remembers to list it.
 """
+import importlib.util
 import pathlib
 import unittest
 
@@ -124,6 +125,22 @@ class TheGateIsOneScript(unittest.TestCase):
         self.assertTrue(path.is_file(), "hooks/pre-push is missing")
         text = path.read_text(encoding="utf-8")
         self.assertIn("check.sh", text)
+
+
+class ScanCoverage(unittest.TestCase):
+    """The invisible-character check must cover every source tree (#260).
+
+    de, fr and es landed after the check was written and were never added
+    to SCAN_DIRS, so a stray invisible byte in them would pass the gate.
+    """
+
+    def test_all_source_trees_are_scanned(self):
+        spec = importlib.util.spec_from_file_location(
+            "check_control_chars", ROOT / "scripts" / "check_control_chars.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for d in ("en", "ru", "de", "fr", "es", "tools", "examples"):
+            self.assertIn(d, mod.SCAN_DIRS)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCAN_DIRS = ('en', 'ru', 'scripts', 'evals', 'tests')
+SCAN_DIRS = ('en', 'ru', 'de', 'fr', 'es', 'tools', 'examples', 'scripts', 'evals', 'tests')
 SUFFIXES = ('.py', '.sh', '.md')
 
 ALLOWED = {0x09, 0x0A, 0x0D}  # tab, LF, CR

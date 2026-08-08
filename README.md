@@ -7,8 +7,8 @@
 # anti-slop-kit
 
 Controlled-language writing skills and deterministic linters that remove AI slop
-from technical prose. Two languages: English (ASD-STE100 mechanics) and Russian
-(GOST R 58049-2017, clause 8.2.3).
+from technical prose. Five languages: English (ASD-STE100 mechanics), Russian
+(GOST R 58049-2017, clause 8.2.3), Spanish, German and French.
 
 A skill tells the model how to write. A linter proves whether the model did it.
 The linter is the part most anti-slop advice leaves out.
@@ -94,10 +94,12 @@ en/samples/              one slop text and one clean rewrite
 ru/SKILL.md              utrya-writing skill, Russian
 ru/ru-ste-lint.py        Russian linter, 13 rule groups + typography
 ru/samples/              one slop text and one clean rewrite
+es/, de/, fr/            Spanish, German, French linters and samples
 harness/SKILL.md         separate skill: how to design an agent harness
-evals/                   eval harness: 12 tasks, 4 conditions, scorer, runner
+evals/                   eval harness: 14 tasks, 4 conditions, scorer, runner
 examples/                five before/after pairs with measured scores
 tests/                   unittest suite, standard library only
+tools/                   JSON wrappers for the five linters
 scripts/check.sh         the whole gate: tests, then the sample linters
 hooks/pre-commit         git hook that blocks a commit above the limit
 hooks/pre-push           git hook that runs the whole gate before a push
@@ -167,8 +169,8 @@ The score is violations per 100 words. Lower is cleaner.
 
 Read `RESULTS.md` before you quote these numbers. Two texts per language is a
 smoke test, not a benchmark. `evals/` holds the harness for a real measurement
-across six tasks per language and four prompt conditions. First live runs were
-executed on 2026-08-04 (EN 23/24 cells, RU 24/24, via a local OpenAI-compatible
+across seven tasks per language and four prompt conditions. First live runs were
+executed on 2026-08-04 (EN 23/28 cells, RU 24/28, via a local OpenAI-compatible
 gateway); see `evals/README.md` for the setup and scores. No number on this page
 comes from it yet.
 
@@ -404,7 +406,7 @@ For more information, see [SECURITY.md](SECURITY.md).
 A: It analyzes text to detect AI-generated patterns and provides a quality score.
 
 **Q: What languages are supported?**
-A: Currently optimized for English. Other languages planned for future releases.
+A: English, Russian, Spanish, German and French — each linter lives in its `<lang>/` directory, and every clean sample is pinned in the gate.
 
 **Q: Is it free to use?**
 A: Yes, MIT license. Free for personal and commercial use.
@@ -542,7 +544,6 @@ Other tools for improving writing quality:
 ### Current Focus (Q3 2026)
 
 - Improve test coverage to 90%+
-- Add support for more languages (Spanish, French, German)
 - Create web interface for interactive analysis
 
 ### Planned Features (Q4 2026)

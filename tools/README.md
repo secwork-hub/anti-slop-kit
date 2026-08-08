@@ -1,10 +1,10 @@
 # tools/
 
-JSON wrappers around the two linters, built for agent harnesses.
+JSON wrappers around the five linters, built for agent harnesses.
 
-The linters in `en/` and `ru/` are the engine. These wrappers expose
-that engine as tools an agent can call: one JSON object in, one JSON
-object out, no prose on stdout.
+The linters in `en/`, `ru/`, `es/`, `de/` and `fr/` are the engine.
+These wrappers expose that engine as tools an agent can call: one
+JSON object in, one JSON object out, no prose on stdout.
 
 Rule 1 of AGENTS.md applies here too: standard library only. A wrapper
 with a dependency stops working the day the harness changes.
@@ -19,8 +19,10 @@ with a dependency stops working the day the harness changes.
 | `transmit_check` | `tools/aslint/transmit_check.py SOURCE.md TRANSMITTED.md` | Check what survived one hop. |
 
 Language is auto-detected per input: Cyrillic routes to the Russian
-linter, everything else to the English one. `--lang ru` or `--lang en`
-overrides detection.
+linter, everything else to the English one. `--lang en`, `--lang ru`,
+`--lang es`, `--lang de` or `--lang fr` overrides detection. The
+three newer languages are opt-in by flag: auto-detection only tells
+Cyrillic apart, and a wrong guess is worse than an explicit flag.
 
 ## Contract
 

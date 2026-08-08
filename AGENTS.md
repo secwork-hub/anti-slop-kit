@@ -4,9 +4,9 @@ Instructions for an agent that works in this repository.
 
 ## What this repository is
 
-Two controlled-language writing skills and two deterministic linters that
-measure the result. English follows ASD-STE100 mechanics. Russian follows GOST R
-58049-2017, clause 8.2.3.
+Controlled-language writing skills and deterministic linters that measure
+the result. English follows ASD-STE100 mechanics; Russian follows GOST R
+58049-2017, clause 8.2.3; Spanish, German and French carry their own rule sets.
 
 The linter is the point. A skill claims an effect; only the linter shows one.
 
@@ -15,6 +15,7 @@ The linter is the point. A skill claims an effect; only the linter shows one.
 ```
 en/SKILL.md, en/ste-lint.py, en/samples/     English skill, linter, samples
 ru/SKILL.md, ru/ru-ste-lint.py, ru/samples/  Russian skill, linter, samples
+es/, de/, fr/                                Spanish, German, French linters and samples
 harness/SKILL.md                             separate skill: agent harness design
 evals/                                       eval harness, first run 2026-08-04
 examples/                                    before/after pairs, scores in notes
@@ -32,17 +33,20 @@ bash scripts/check.sh                            # the gate: tests, then linters
 python3 -m unittest discover -s tests            # the test half alone
 python3 en/ste-lint.py --max 2 en/samples/ste.md
 python3 ru/ru-ste-lint.py --max 2 ru/samples/utr.md
+python3 es/es-ste-lint.py --max 2 es/samples/skill.md
+python3 de/de-ste-lint.py --max 2 de/samples/ste.md
+python3 fr/fr-ste-lint.py --max 2 fr/samples/ste.md
 python3 evals/score.py                          # score evals/tasks, JSON summary on stdout
 ```
 
-Exit codes for both linters: 0 at or below the limit, 1 above it, 2 bad option
+Exit codes for every linter: 0 at or below the limit, 1 above it, 2 bad option
 or unreadable file.
 
 ## Rules
 
 1. Standard library only. A skill directory is copied as a unit, and a copy with
    a dependency stops working somewhere else.
-2. Do not merge the two linters into a shared helper module. The duplication is
+2. Do not merge the linters into a shared helper module. The duplication is
    deliberate: each file must run alone after it is copied.
 3. A rule change needs a test in the same commit. A rule with no test is a guess.
 4. Do not tune the sample texts to make a score look better. Change the rule or
@@ -59,7 +63,7 @@ or unreadable file.
 
 ## Verification gate
 
-Do not report a task as done until the test suite passes and the two sample
+Do not report a task as done until the test suite passes and the clean-sample
 commands print the expected scores. State the numbers you saw. Do not claim a
 command ran unless its output is in front of you.
 

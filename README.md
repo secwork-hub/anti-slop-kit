@@ -1,8 +1,8 @@
-[![CI](https://github.com/ameoblius-ai/anti-slop-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ameoblius-ai/anti-slop-kit/actions/workflows/ci.yml)
+[![CI](https://github.com/ameobius-ai/anti-slop-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/anti-slop-kit/actions/workflows/ci.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue.svg)](https://github.com/ameoblius-ai/anti-slop-kit/network/updates)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue.svg)](https://github.com/ameobius-ai/anti-slop-kit/network/updates)
 
 # anti-slop-kit
 
@@ -30,7 +30,7 @@ Install via pip:
 
 Clone and install in development mode:
 
-    git clone https://github.com/ameoblius-ai/anti-slop-kit.git
+    git clone https://github.com/ameobius-ai/anti-slop-kit.git
     cd anti-slop-kit
     pip install -e ".[dev]"
     pip install pre-commit
@@ -412,7 +412,7 @@ A: English, Russian, Spanish, German and French — each linter lives in its `<l
 A: Yes, MIT license. Free for personal and commercial use.
 
 **Q: Where can I get help?**
-A: Check [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameoblius-ai/anti-slop-kit/issues).
+A: Check [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameobius-ai/anti-slop-kit/issues).
 
 ### Usage Questions
 
@@ -453,7 +453,7 @@ A: Adjust strictness level or add exclusions in configuration
 **Q: Running too slow?**
 A: See [Performance](#performance) for optimization tips
 
-For more questions, see [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameoblius-ai/anti-slop-kit/issues).
+For more questions, see [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameobius-ai/anti-slop-kit/issues).
 ## Contributing
 
 See `CONTRIBUTING.md` for the ground rules (standard library only, no shared
@@ -486,7 +486,7 @@ MIT. See `LICENSE`.
 
 Thanks to all contributors who have helped improve anti-slop-kit:
 
-- [@ameoblius-ai](https://github.com/ameoblius-ai) - Project creator and maintainer
+- [@ameobius-ai](https://github.com/ameobius-ai) - Project creator and maintainer
 - Community contributors - Thank you for your PRs, issues, and feedback!
 
 ### Dependencies
@@ -523,8 +523,8 @@ This project was inspired by:
 If you use anti-slop-kit in your research, please cite:
 
 ```
-ameoblius-ai. (2026). anti-slop-kit: Text Quality Analysis Toolkit.
-https://github.com/ameoblius-ai/anti-slop-kit
+ameobius-ai. (2026). anti-slop-kit: Text Quality Analysis Toolkit.
+https://github.com/ameobius-ai/anti-slop-kit
 ```
 
 

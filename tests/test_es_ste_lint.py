@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 
@@ -139,6 +140,65 @@ class TestJsonOutput(WithTmpDir):
         self.assertIn("words=", out)
         self.assertIn("per100w=", out)
         self.assertNotIn("{", out)  # the default lane carries no JSON
+
+
+class TestEsParity(WithTmpDir):
+    """Feature parity with en/ru: stats fields, --breakdown, --only,
+    --explain, and the stdin mode (#271)."""
+
+    def test_result_carries_en_shaped_fields(self):
+        r = es_ste_lint.lint("Esta solución innovadora es básicamente perfecta.\n")
+        for key in ("sentences", "longest_sentence_words", "slop", "cl",
+                    "slop_per100w", "cl_per100w", "per100w"):
+            self.assertIn(key, r)
+        self.assertEqual(r["slop"] + r["cl"], r["total"])
+        self.assertGreater(r["slop"], 0)
+
+    def test_slop_split_counts_the_phrase_categories(self):
+        r = es_ste_lint.lint("En el mundo de hoy esta solución innovadora.\n")
+        v = r["violations"]
+        self.assertEqual(r["slop"], v["clerical_phrase"] + v["marketing_language"]
+                         + v["ai_slop"] + v["hedge_word"])
+
+    def test_breakdown_line_carries_components(self):
+        path = self.write("s.md", "En el mundo de hoy la configuración funciona.\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--breakdown", path])
+        self.assertEqual(code, 0)
+        self.assertIn("slop=", buf.getvalue())
+        self.assertIn("cl=", buf.getvalue())
+
+    def test_only_slop_gates_on_the_slop_component(self):
+        path = self.write("s.md",
+                          "En el mundo de hoy la configuración del servidor es estable.\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(es_ste_lint.main(["--only", "cl", "--max", "0", path]), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(es_ste_lint.main(["--only", "slop", "--max", "0", path]), 1)
+
+    def test_explain_prints_per_line_findings(self):
+        path = self.write("s.md", "En el mundo de hoy el caché importa.\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--explain", path])
+        self.assertEqual(code, 0)
+        self.assertIn("ai_slop", buf.getvalue())
+        self.assertIn("L1", buf.getvalue())
+
+    def test_stdin_mode_returns_json(self):
+        old = sys.stdin
+        sys.stdin = io.StringIO("El servidor inicia el servicio.\n")
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = es_ste_lint.main([])
+        finally:
+            sys.stdin = old
+        self.assertEqual(code, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(list(payload), ["<stdin>"])
+        self.assertIn("total_per100w", payload["<stdin>"])
 
 
 if __name__ == "__main__":

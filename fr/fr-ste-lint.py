@@ -112,10 +112,6 @@ def main(argv=None):
     """Main entry point."""
     if argv is None:
         argv = sys.argv[1:]
-    if not argv:
-        print('Usage: fr-ste-lint.py <file> [files...]', file=sys.stderr)
-        sys.exit(2)
-    
     files = []
     max_score = None
     json_output = False
@@ -145,14 +141,26 @@ def main(argv=None):
         elif arg == '--explain':
             explain = True
         elif arg.startswith('--'):
-            continue
+            print('Error: unknown option %s' % arg, file=sys.stderr)
+            sys.exit(2)
         else:
             files.extend(glob.glob(arg))
         i += 1
     
     if not files:
-        print('No files found', file=sys.stderr)
-        sys.exit(2)
+        # The usage line promises `cat draft.md | ...`; en reads stdin too.
+        # Report the pipe as one synthetic file keyed "<stdin>" (#269).
+        text = sys.stdin.read()
+        wc = count_words(text)
+        vs = find_violations(text)
+        sc = round(len(vs) / wc * 100, 2) if wc > 0 else 0
+        result = {'path': '<stdin>', 'words': wc, 'violations': len(vs),
+                  'total': len(vs), 'score': sc, 'total_per100w': sc,
+                  'findings': vs}
+        print(json.dumps({result['path']: result}, indent=2, ensure_ascii=False))
+        if max_score is not None and result['score'] > max_score:
+            sys.exit(1)
+        sys.exit(0)
     
     results = []
     for f in files:

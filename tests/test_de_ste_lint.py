@@ -11,6 +11,7 @@ import io
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -167,13 +168,14 @@ class TestGermanLintCLI(WithTmpDir):
         self.assertIsInstance(result, SystemExit)
         self.assertIn(result.code, [0, 1])
 
-    def test_main_with_no_arguments(self):
-        """Test main() with no arguments."""
-        result, _ = captured(de_ste_lint.main, [])
+    def test_main_with_no_arguments_reads_empty_stdin(self):
+        """No file argument selects the documented stdin mode."""
+        with mock.patch("sys.stdin", io.StringIO("")):
+            result, out = captured(de_ste_lint.main, [])
 
-        # Should fail
         self.assertIsInstance(result, SystemExit)
-        self.assertEqual(result.code, 2)
+        self.assertEqual(result.code, 0)
+        self.assertIn('"<stdin>"', out)
 
     def test_main_with_json_output(self):
         """Test main() with --json flag."""

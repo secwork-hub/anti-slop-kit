@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved workflow efficiency with cancellation policies
 - Updated dependencies via Dependabot
 
+### Fixed
+- Restored the CI test matrix by terminating affected text files with a final newline.
+
 ## [0.1.0] - 2026-08-06
 
 ### Added

@@ -1,0 +1,71 @@
+"""Tests for prose_signals: advisory LLM-prose statistics.
+
+Ported signals from the Lynote free-ai-detector heuristic (MIT).
+Advisory only: must never change the slop total.
+"""
+
+import unittest
+
+from tools.aslint import lint_tool
+from tools.aslint.prose_signals import prose_signals
+
+# uniform ~8-word sentences, repeated heads: the LLM tell
+SLOPPY = (
+    "This system is a robust solution for teams. "
+    "This system is a robust platform for users. "
+    "This system is a robust answer for admins. "
+    "This system is a robust choice for buyers. "
+    "This system is a robust option for sellers. "
+    "This system is a robust fit for partners. "
+    "This system is a robust tool for editors. "
+    "This system is a robust path for reviewers."
+)
+
+# varied lengths, distinct heads: human rhythm
+HUMAN = (
+    "I walked the dog this morning and the sky was grey and low. "
+    "Halfway through the park it started raining, which I had not "
+    "expected, so we ran home. The dog seemed to enjoy it more than "
+    "me. When we got back I made coffee. It was warm and it helped. "
+    "Rain kept tapping the window all afternoon, and I watched it "
+    "run down the glass for a while."
+)
+
+
+class ProseSignalsTest(unittest.TestCase):
+    def test_uniform_rhythm_and_repeated_heads_flagged(self):
+        sig = prose_signals(SLOPPY)
+        self.assertGreaterEqual(sig["burstiness"], 0.8)
+        self.assertGreaterEqual(sig["starter_repetition"], 0.3)
+        self.assertIn("uniform_rhythm", sig["advisories"])
+        self.assertIn("repeated_sentence_heads", sig["advisories"])
+
+    def test_human_rhythm_clean(self):
+        sig = prose_signals(HUMAN)
+        self.assertEqual(sig["advisories"], [])
+
+    def test_short_text_is_none(self):
+        sig = prose_signals("Too short. To judge.")
+        self.assertIsNone(sig["burstiness"])
+        self.assertIsNone(sig["starter_repetition"])
+        self.assertEqual(sig["advisories"], [])
+
+    def test_cyrillic_routed_and_signals_present(self):
+        ru = "\n".join("Система является надёжным решением для команды."
+                       for _ in range(6))
+        out = lint_tool.lint_text_tool(ru)
+        self.assertEqual(out["lang"], "ru")
+        self.assertIn("prose_signals", out["result"])
+
+    def test_advisory_never_touches_totals(self):
+        # advisory fires on SLOPPY but totals match the raw linter run
+        from tools.aslint.common import lint_text
+        _, raw = lint_text(SLOPPY)
+        wrapped = lint_tool.lint_text_tool(SLOPPY)["result"]
+        self.assertIn("uniform_rhythm", wrapped["prose_signals"]["advisories"])
+        self.assertEqual(wrapped["total"], raw["total"])
+        self.assertEqual(wrapped["slop"], raw["slop"])
+
+
+if __name__ == "__main__":
+    unittest.main()

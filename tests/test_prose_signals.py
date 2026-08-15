@@ -4,10 +4,11 @@ Ported signals from the Lynote free-ai-detector heuristic (MIT).
 Advisory only: must never change the slop total.
 """
 
+import textwrap
 import unittest
 
 from tools.aslint import lint_tool
-from tools.aslint.prose_signals import prose_signals
+from tools.aslint.prose_signals import burstiness, prose_signals, starter_repetition
 
 # uniform ~8-word sentences, repeated heads: the LLM tell
 SLOPPY = (
@@ -91,6 +92,26 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIn("uniform_rhythm", wrapped["prose_signals"]["advisories"])
         self.assertEqual(wrapped["total"], raw["total"])
         self.assertEqual(wrapped["slop"], raw["slop"])
+        self.assertEqual(wrapped["total_per100w"],
+                         round(raw["total"] / wrapped["words"] * 100, 2))
+        self.assertEqual(wrapped["slop_per100w"],
+                         round(raw["slop"] / wrapped["words"] * 100, 2))
+
+    def test_hard_wrap_does_not_change_signals(self):
+        # a sentence cut by line wrapping is still one sentence
+        one_line = prose_signals(HUMAN)
+        wrapped = prose_signals(textwrap.fill(HUMAN, width=40))
+        self.assertEqual(one_line["burstiness"], wrapped["burstiness"])
+        self.assertEqual(one_line["starter_repetition"], wrapped["starter_repetition"])
+
+    def test_empty_inputs_are_none(self):
+        self.assertIsNone(burstiness([]))
+        self.assertIsNone(starter_repetition([]))
+
+    def test_unclosed_fence_is_dropped(self):
+        base = prose_signals(HUMAN)
+        leaked = prose_signals(HUMAN + "\n```python\nprint(1)\nx = 2\n")
+        self.assertEqual(base, leaked)
 
 
 if __name__ == "__main__":

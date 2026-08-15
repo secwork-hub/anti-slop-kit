@@ -15,7 +15,9 @@ from collections import Counter
 
 WORD_RE = re.compile(r"\w+", re.UNICODE)
 FENCE_RE = re.compile(r"```.*?```", re.S)
+UNCLOSED_FENCE_RE = re.compile(r"```.*\Z", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?\u2026])\s+")
 # headings, list items, blockquotes are structure, not prose
 NON_PROSE_LINE_RE = re.compile(r"^\s*(?:#{1,6}\s|[-*+\u2022]\s|\d+[.)]\s|>)")
 
@@ -26,18 +28,32 @@ MIN_SENTENCES = 5
 
 
 def _sentences(text):
-    text = INLINE_CODE_RE.sub(" ", FENCE_RE.sub(" ", text))
-    out = []
+    # fences before inline code: `[^`]*` would otherwise eat the first ```
+    text = FENCE_RE.sub(" ", text)
+    text = UNCLOSED_FENCE_RE.sub(" ", text)
+    text = INLINE_CODE_RE.sub(" ", text)
+    out, para = [], []
+
+    def flush():
+        if para:
+            out.extend(p for p in SENTENCE_SPLIT_RE.split(" ".join(para)) if p.strip())
+            para.clear()
+
+    # join hard-wrapped lines into paragraphs first: a sentence split by
+    # wrapping is still one sentence for rhythm purposes
     for line in text.split("\n"):
         if not line.strip() or NON_PROSE_LINE_RE.match(line):
+            flush()
             continue
-        parts = re.split(r"(?<=[.!?\u2026])\s+", line.strip())
-        out.extend(p for p in parts if p.strip())
+        para.append(line.strip())
+    flush()
     return out
 
 
 def burstiness(sentence_lengths):
     """1.0 = uniform rhythm (LLM-like), 0.0 = varied (human-like)."""
+    if not sentence_lengths:
+        return None
     mean = sum(sentence_lengths) / len(sentence_lengths)
     var = sum((n - mean) ** 2 for n in sentence_lengths) / len(sentence_lengths)
     cv = math.sqrt(var) / mean
@@ -46,6 +62,8 @@ def burstiness(sentence_lengths):
 
 def starter_repetition(heads):
     """Share of sentences whose first-two-word head repeats an earlier one."""
+    if not heads:
+        return None
     counts = Counter(heads)
     repeats = sum(c - 1 for c in counts.values() if c > 1)
     return round(repeats / len(heads), 3)

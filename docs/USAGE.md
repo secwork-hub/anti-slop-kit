@@ -147,6 +147,16 @@ Check only specific violation types:
     python3 en/ste-lint.py --only slop document.md
     python3 en/ste-lint.py --only cl document.md
 
+### Advisory Prose Signals
+
+The aslint JSON wrapper adds `prose_signals` to each result. Run it on standard input when a tool needs the structured result:
+
+    printf '%s' 'Draft text.' | python3 tools/aslint/lint_tool.py --stdin
+
+The object contains `burstiness`, `starter_repetition`, and `advisories`. `burstiness` describes how uniform the sentence rhythm is; `starter_repetition` is the share of repeated two-word sentence starts. Both values are `null` for fewer than five prose sentences. Headings, list items, blockquotes, inline code, and fenced code do not count as prose sentences.
+
+These signals are advisory only. They do not add findings, change `total` or score fields, or affect the command exit status. Treat an advisory as a prompt for human review, not as a blocking lint violation.
+
 ## Troubleshooting
 
 ### Problem: "Score too high" but text looks fine

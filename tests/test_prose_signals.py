@@ -31,6 +31,20 @@ HUMAN = (
     "run down the glass for a while."
 )
 
+EXCLUDED_MARKDOWN = """# This system is a robust solution for teams.
+- This system is a robust platform for users.
+1. This system is a robust answer for admins.
+> This system is a robust choice for buyers.
+`This system is a robust option for sellers.`
+```text
+This system is a robust fit for partners.
+This system is a robust tool for editors.
+This system is a robust path for reviewers.
+This system is a robust plan for operators.
+This system is a robust guide for writers.
+```
+"""
+
 
 class ProseSignalsTest(unittest.TestCase):
     def test_uniform_rhythm_and_repeated_heads_flagged(self):
@@ -49,6 +63,18 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIsNone(sig["burstiness"])
         self.assertIsNone(sig["starter_repetition"])
         self.assertEqual(sig["advisories"], [])
+
+    def test_markdown_structure_and_code_do_not_count_as_prose(self):
+        sig = prose_signals(EXCLUDED_MARKDOWN)
+        self.assertIsNone(sig["burstiness"])
+        self.assertIsNone(sig["starter_repetition"])
+        self.assertEqual(sig["advisories"], [])
+
+    def test_adjacent_prose_remains_measurable(self):
+        sig = prose_signals(EXCLUDED_MARKDOWN + "\n" + SLOPPY)
+        self.assertGreaterEqual(sig["burstiness"], 0.8)
+        self.assertIn("uniform_rhythm", sig["advisories"])
+        self.assertIn("repeated_sentence_heads", sig["advisories"])
 
     def test_cyrillic_routed_and_signals_present(self):
         ru = "\n".join("Система является надёжным решением для команды."

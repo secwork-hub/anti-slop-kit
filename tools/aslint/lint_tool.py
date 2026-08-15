@@ -22,19 +22,21 @@ try:  # package import (tests, harness registry) or direct script run
         load_custom_rules, apply_custom_rules, merge_findings,
         find_custom_rules_files, CustomRulesError
     )
+    from tools.aslint.prose_signals import prose_signals
 except ImportError:
     from common import detect_lang, emit, lint_text, run_linter
     from custom_rules import (
         load_custom_rules, apply_custom_rules, merge_findings,
         find_custom_rules_files, CustomRulesError
     )
+    from prose_signals import prose_signals
 
 
 def _slim(result):
     """Keep the fields an agent acts on. Drop the sample excerpts."""
     keys = ("words", "sentences", "total", "total_per100w",
             "slop", "cl", "slop_per100w", "cl_per100w",
-            "longest_sentence_words", "findings")
+            "longest_sentence_words", "findings", "prose_signals")
     return {k: result[k] for k in keys if k in result}
 
 
@@ -71,6 +73,7 @@ def lint_file(path, lang=None, custom_rules=None):
         lang = detect_lang(text)
     result = {"ok": True, "tool": "lint_file", "path": str(path),
               "lang": lang, "result": _slim(run_linter(lang, path))}
+    result["result"]["prose_signals"] = prose_signals(text)
     
     # Apply custom rules if provided
     if custom_rules:
@@ -82,8 +85,10 @@ def lint_file(path, lang=None, custom_rules=None):
 def lint_text_tool(text, lang=None, custom_rules=None):
     """Lint a string. Same shape as lint_file, path is '<text>'."""
     used, result = lint_text(text, lang)
+    slim = _slim(result)
+    slim["prose_signals"] = prose_signals(text)
     final_result = {"ok": True, "tool": "lint_text", "path": "<text>",
-                    "lang": used, "result": _slim(result)}
+                    "lang": used, "result": slim}
     
     # Apply custom rules if provided
     if custom_rules:

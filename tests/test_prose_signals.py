@@ -8,7 +8,8 @@ import textwrap
 import unittest
 
 from tools.aslint import lint_tool
-from tools.aslint.prose_signals import burstiness, prose_signals, starter_repetition
+from tools.aslint.prose_signals import (
+    _sentences, burstiness, prose_signals, starter_repetition)
 
 # uniform ~8-word sentences, repeated heads: the LLM tell
 SLOPPY = (
@@ -70,6 +71,22 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIsNone(sig["burstiness"])
         self.assertIsNone(sig["starter_repetition"])
         self.assertEqual(sig["advisories"], [])
+
+    def test_exclusion_paths_are_individually_load_bearing(self):
+        # each category alone yields >= MIN_SENTENCES if its filter breaks,
+        # so no path can be masked by another (assert on _sentences directly)
+        for prefix in ("# ", "- ", "1. ", "> "):
+            md = "\n".join(f"{prefix}This system is a robust option for team {i}."
+                           for i in range(6))
+            self.assertEqual(_sentences(md), [])
+        # blank line between spans: otherwise paragraph-join merges them
+        # into one sentence and a broken filter stays hidden
+        inline = "\n\n".join(f"`This system is a robust option for team {i}.`"
+                             for i in range(6))
+        self.assertEqual(_sentences(inline), [])
+        # ponytail: closed-fence leakage is unobservable while INLINE_CODE_RE
+        # lives (it swallows the whole ```-to-``` span as one inline match);
+        # fence stripping is defense-in-depth, tested via test_unclosed_fence_is_dropped
 
     def test_adjacent_prose_remains_measurable(self):
         sig = prose_signals(EXCLUDED_MARKDOWN + "\n" + SLOPPY)

@@ -18,8 +18,10 @@ FENCE_RE = re.compile(r"```.*?```", re.S)
 UNCLOSED_FENCE_RE = re.compile(r"```.*\Z", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?\u2026])\s+")
-# headings, list items, blockquotes are structure, not prose
-NON_PROSE_LINE_RE = re.compile(r"^\s*(?:#{1,6}\s|[-*+\u2022]\s|\d+[.)]\s|>)")
+# headings, list items, blockquotes, and indented code are structure, not prose
+NON_PROSE_LINE_RE = re.compile(
+    r"^(?: {4,}\S|\s*(?:#{1,6}\s|[-*+\u2022]\s|\d+[.)]\s|>))"
+)
 
 # ponytail: fixed thresholds, expose via --rules-style config if users need per-repo tuning
 UNIFORM_RHYTHM_AT = 0.8

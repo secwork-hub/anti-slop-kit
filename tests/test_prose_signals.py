@@ -47,6 +47,10 @@ This system is a robust guide for writers.
 ```
 """
 
+INDENTED_CODE = "\n".join(
+    f"    This system is a robust option for team {i}." for i in range(6)
+)
+
 
 class ProseSignalsTest(unittest.TestCase):
     def test_uniform_rhythm_and_repeated_heads_flagged(self):
@@ -72,6 +76,13 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIsNone(sig["starter_repetition"])
         self.assertEqual(sig["advisories"], [])
 
+    def test_indented_code_does_not_count_as_prose(self):
+        sig = prose_signals(INDENTED_CODE)
+        self.assertEqual(_sentences(INDENTED_CODE), [])
+        self.assertIsNone(sig["burstiness"])
+        self.assertIsNone(sig["starter_repetition"])
+        self.assertEqual(sig["advisories"], [])
+
     def test_exclusion_paths_are_individually_load_bearing(self):
         # each category alone yields >= MIN_SENTENCES if its filter breaks,
         # so no path can be masked by another (assert on _sentences directly)
@@ -90,6 +101,12 @@ class ProseSignalsTest(unittest.TestCase):
 
     def test_adjacent_prose_remains_measurable(self):
         sig = prose_signals(EXCLUDED_MARKDOWN + "\n" + SLOPPY)
+        self.assertGreaterEqual(sig["burstiness"], 0.8)
+        self.assertIn("uniform_rhythm", sig["advisories"])
+        self.assertIn("repeated_sentence_heads", sig["advisories"])
+
+    def test_prose_after_indented_code_remains_measurable(self):
+        sig = prose_signals(INDENTED_CODE + "\n\n" + SLOPPY)
         self.assertGreaterEqual(sig["burstiness"], 0.8)
         self.assertIn("uniform_rhythm", sig["advisories"])
         self.assertIn("repeated_sentence_heads", sig["advisories"])

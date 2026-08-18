@@ -17,6 +17,8 @@ WORD_RE = re.compile(r"\w+", re.UNICODE)
 FENCE_RE = re.compile(r"```.*?```", re.S)
 UNCLOSED_FENCE_RE = re.compile(r"```.*\Z", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+UNCLOSED_HTML_COMMENT_RE = re.compile(r"<!--.*\Z", re.S)
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?\u2026])\s+")
 # headings, list items, blockquotes, and indented code are structure, not prose
 NON_PROSE_LINE_RE = re.compile(
@@ -34,6 +36,8 @@ def _sentences(text):
     text = FENCE_RE.sub(" ", text)
     text = UNCLOSED_FENCE_RE.sub(" ", text)
     text = INLINE_CODE_RE.sub(" ", text)
+    text = HTML_COMMENT_RE.sub(" ", text)
+    text = UNCLOSED_HTML_COMMENT_RE.sub(" ", text)
     out, para = [], []
 
     def flush():

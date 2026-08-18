@@ -51,6 +51,14 @@ INDENTED_CODE = "\n".join(
     f"    This system is a robust option for team {i}." for i in range(6)
 )
 
+HTML_COMMENT = "<!--\n" + "\n".join(
+    f"This system is a robust option for team {i}." for i in range(6)
+) + "\n-->"
+
+UNCLOSED_HTML_COMMENT = "<!--\n" + "\n".join(
+    f"This system is a robust option for team {i}." for i in range(6)
+)
+
 
 class ProseSignalsTest(unittest.TestCase):
     def test_uniform_rhythm_and_repeated_heads_flagged(self):
@@ -83,6 +91,13 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIsNone(sig["starter_repetition"])
         self.assertEqual(sig["advisories"], [])
 
+    def test_html_comments_do_not_count_as_prose(self):
+        sig = prose_signals(HTML_COMMENT)
+        self.assertEqual(_sentences(HTML_COMMENT), [])
+        self.assertIsNone(sig["burstiness"])
+        self.assertIsNone(sig["starter_repetition"])
+        self.assertEqual(sig["advisories"], [])
+
     def test_exclusion_paths_are_individually_load_bearing(self):
         # each category alone yields >= MIN_SENTENCES if its filter breaks,
         # so no path can be masked by another (assert on _sentences directly)
@@ -107,6 +122,12 @@ class ProseSignalsTest(unittest.TestCase):
 
     def test_prose_after_indented_code_remains_measurable(self):
         sig = prose_signals(INDENTED_CODE + "\n\n" + SLOPPY)
+        self.assertGreaterEqual(sig["burstiness"], 0.8)
+        self.assertIn("uniform_rhythm", sig["advisories"])
+        self.assertIn("repeated_sentence_heads", sig["advisories"])
+
+    def test_prose_after_html_comment_remains_measurable(self):
+        sig = prose_signals(HTML_COMMENT + "\n\n" + SLOPPY)
         self.assertGreaterEqual(sig["burstiness"], 0.8)
         self.assertIn("uniform_rhythm", sig["advisories"])
         self.assertIn("repeated_sentence_heads", sig["advisories"])
@@ -145,6 +166,11 @@ class ProseSignalsTest(unittest.TestCase):
     def test_unclosed_fence_is_dropped(self):
         base = prose_signals(HUMAN)
         leaked = prose_signals(HUMAN + "\n```python\nprint(1)\nx = 2\n")
+        self.assertEqual(base, leaked)
+
+    def test_unclosed_html_comment_is_dropped(self):
+        base = prose_signals(HUMAN)
+        leaked = prose_signals(HUMAN + "\n" + UNCLOSED_HTML_COMMENT)
         self.assertEqual(base, leaked)
 
 

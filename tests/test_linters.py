@@ -35,6 +35,16 @@ class EnglishRules(unittest.TestCase):
         r = en.lint("In today's fast-paced world, caching helps.")
         self.assertGreaterEqual(r["violations"]["ai_slop"], 1)
 
+    def test_banned_important_to_note_contraction(self):
+        r = en.lint("It's important to note that the API is async.")
+        self.assertEqual(r["violations"]["banned_word"], 1)
+
+    def test_ai_slop_worth_noting_family_charges_once_each(self):
+        for text in ("It's worth noting that retries are capped.",
+                     "It is worth mentioning that this is a beta.",
+                     "The field was added to replace the legacy flag."):
+            self.assertEqual(en.lint(text)["violations"]["ai_slop"], 1, text)
+
     def test_semicolon_and_contraction(self):
         r = en.lint("The job runs; it don't stop.")
         self.assertEqual(r["violations"]["semicolon"], 1)

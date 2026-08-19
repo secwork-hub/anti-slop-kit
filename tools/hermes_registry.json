@@ -22,14 +22,14 @@
       "description": "Lint one markdown file. Auto-detects language; Cyrillic routes to the Russian linter.",
       "command": "python3 tools/aslint/lint_tool.py {path}",
       "inputs": {"path": "file to lint"},
-      "returns": "score, per-word violations, line-level findings, advisory prose signals (burstiness, repeated sentence heads; never affect the score or exit code)"
+      "returns": "score, per-word violations, line-level findings, advisory prose signals (burstiness, repeated sentence heads, staccato punchlines; never affect the score or exit code)"
     },
     {
       "name": "lint_text",
       "description": "Lint a string passed on stdin. Same output shape as lint_file.",
       "command": "python3 tools/aslint/lint_tool.py --stdin",
       "inputs": {"stdin": "text to lint"},
-      "returns": "score, per-word violations, line-level findings, advisory prose signals (burstiness, repeated sentence heads; never affect the score or exit code)"
+      "returns": "score, per-word violations, line-level findings, advisory prose signals (burstiness, repeated sentence heads, staccato punchlines; never affect the score or exit code)"
     },
     {
       "name": "validate_rewrite",

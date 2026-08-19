@@ -9,7 +9,8 @@ import unittest
 
 from tools.aslint import lint_tool
 from tools.aslint.prose_signals import (
-    _sentences, burstiness, prose_signals, starter_repetition)
+    _sentences, burstiness, prose_signals, staccato_punchlines,
+    starter_repetition)
 
 # uniform ~8-word sentences, repeated heads: the LLM tell
 SLOPPY = (
@@ -51,6 +52,19 @@ INDENTED_CODE = "\n".join(
     f"    This system is a robust option for team {i}." for i in range(6)
 )
 
+# negative-parallelism staccato stack, the tell that survives rewrites
+STACCATO = (
+    "The archive covers twenty years of internal review records. "
+    "No prior. No nostalgia. No taste. "
+    "Each entry lists the reviewer, the date, and the verdict."
+)
+
+# ste.md-style short sentences with distinct openers: legitimate rhythm
+SHORT_BUT_VARIED = (
+    "Post the file. Check the status. Ship the build. "
+    "Then read the report about the failed deploy in production."
+)
+
 HTML_COMMENT = "<!--\n" + "\n".join(
     f"This system is a robust option for team {i}." for i in range(6)
 ) + "\n-->"
@@ -76,7 +90,27 @@ class ProseSignalsTest(unittest.TestCase):
         sig = prose_signals("Too short. To judge.")
         self.assertIsNone(sig["burstiness"])
         self.assertIsNone(sig["starter_repetition"])
+        self.assertIsNone(sig["staccato_punchlines"])
         self.assertEqual(sig["advisories"], [])
+
+    def test_staccato_punchlines_flagged(self):
+        sig = prose_signals(STACCATO)
+        self.assertTrue(sig["staccato_punchlines"])
+        self.assertIn("staccato_punchlines", sig["advisories"])
+
+    def test_short_sentences_with_distinct_openers_stay_clean(self):
+        # the anchor is the repeated first word, not the length alone
+        sig = prose_signals(SHORT_BUT_VARIED)
+        self.assertFalse(sig["staccato_punchlines"])
+        self.assertNotIn("staccato_punchlines", sig["advisories"])
+
+    def test_staccato_advisory_never_touches_totals(self):
+        from tools.aslint.common import lint_text
+        _, raw = lint_text(STACCATO)
+        wrapped = lint_tool.lint_text_tool(STACCATO)["result"]
+        self.assertTrue(wrapped["prose_signals"]["staccato_punchlines"])
+        self.assertEqual(wrapped["total"], raw["total"])
+        self.assertEqual(wrapped["slop"], raw["slop"])
 
     def test_markdown_structure_and_code_do_not_count_as_prose(self):
         sig = prose_signals(EXCLUDED_MARKDOWN)

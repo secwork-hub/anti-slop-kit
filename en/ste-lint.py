@@ -38,7 +38,8 @@ BANNED = [
     "for the purpose of", "in the event that", "at this point in time",
     "prior to", "subsequent to", "with regard to", "in terms of",
     "a number of", "the vast majority of", "it should be noted that",
-    "it is important to note", "it is worth noting", "needless to say",
+    "it is important to note", "it's important to note",
+    "it is worth noting", "needless to say",
     "utilizes", "utilized", "utilising", "utilised", "leverages",
     "leveraged", "delve", "delves", "delved", "delving", "harness",
     "harnesses", "harnessing", "showcase", "showcases", "showcasing",
@@ -68,6 +69,7 @@ AI_SLOP = [
     "tapestry", "testament to", "in conclusion,", "to sum up,",
     "in today's world", "at its core", "look no further",
     "navigate the landscape", "navigating the landscape",
+    "it's worth noting", "it is worth mentioning", "was added to replace",
 ]
 
 HEDGE = [

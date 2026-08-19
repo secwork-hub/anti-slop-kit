@@ -153,7 +153,7 @@ The aslint JSON wrapper adds `prose_signals` to each result. Run it on standard 
 
     printf '%s' 'Draft text.' | python3 tools/aslint/lint_tool.py --stdin
 
-The object contains `burstiness`, `starter_repetition`, and `advisories`. `burstiness` describes how uniform the sentence rhythm is; `starter_repetition` is the share of repeated two-word sentence starts. Both values are `null` for fewer than five prose sentences. Headings, list items, blockquotes, inline code, fenced code, indented code blocks, and HTML comments do not count as prose sentences.
+The object contains `burstiness`, `starter_repetition`, `staccato_punchlines`, and `advisories`. `burstiness` describes how uniform the sentence rhythm is; `starter_repetition` is the share of repeated two-word sentence starts; `staccato_punchlines` is true when consecutive short sentences repeat the same first word ("No prior. No nostalgia."). All values are `null` for fewer than five prose sentences. Headings, list items, blockquotes, inline code, fenced code, indented code blocks, and HTML comments do not count as prose sentences.
 
 These signals are advisory only. They do not add findings, change `total` or score fields, or affect the command exit status. Treat an advisory as a prompt for human review, not as a blocking lint violation.
 

@@ -82,6 +82,10 @@ Override language detection:
 
     ANTI_SLOP_LANG=ru git commit
 
+### English Contraction Matching
+
+English phrase rules treat the straight apostrophe (`'`) and typographic apostrophe (`’`) as equivalent in contractions. For example, both `It's worth noting` and `It’s worth noting` are evaluated by the same phrase rule, while diagnostic positions still refer to the original source text.
+
 ### Excluding Regions
 
 Exclude specific sections from linting:

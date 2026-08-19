@@ -157,6 +157,14 @@ def wc(s):
     return len(WORD_RE.findall(s))
 
 
+def phrase_search_text(text):
+    """Lowercase phrase input and fold the one typographic apostrophe used by
+    English contractions. The one-code-point replacement preserves spans in
+    the original text for diagnostics without broad Unicode normalization.
+    """
+    return text.lower().replace("\u2019", "'")
+
+
 def phrase_matches(text, phrases):
     """Return [(phrase, span)], charging each span once (issue #18).
 
@@ -164,7 +172,7 @@ def phrase_matches(text, phrases):
     'delve into'. The lists are deliberately kept per-language, so this
     mirrors the Russian helper instead of sharing it.
     """
-    low = text.lower()
+    low = phrase_search_text(text)
     found, taken = [], []
     for ph in sorted(phrases, key=len, reverse=True):
         pat = r"(?<![a-z])" + re.escape(ph.lower()) + r"(?![a-z])"
@@ -204,7 +212,7 @@ def categorised_matches(text, groups=PHRASE_GROUPS):
     list an entry sits in. A tie goes to the earlier group; LexiconIntegrity
     keeps one phrase out of two lists so ties stay hypothetical.
     """
-    low = text.lower()
+    low = phrase_search_text(text)
     pairs = [(cat, ph) for cat, phrases in groups for ph in phrases]
     pairs.sort(key=lambda cp: len(cp[1]), reverse=True)
     found, taken = [], []

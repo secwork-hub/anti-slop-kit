@@ -297,10 +297,16 @@ def _participle_count(text):
     return _morph_count(PARTICIPLE_RE, text, PARTICIPLE_STOP)
 
 
+MIN_RATE_WORDS = 25
+
+
 def lint(text):
     text = preprocess(text)
     sents = sentences(text)
     words = sum(wc(s) for s in sents) or 1
+    # Rates need a denominator floor: one violation in a 4-word snippet
+    # would otherwise score 25/100w. Counts stay raw.
+    rate = max(words, MIN_RATE_WORDS)
 
     v = {}
     v["long_sentence(>20w)"] = sum(1 for s in sents if wc(s) > 20)
@@ -334,13 +340,13 @@ def lint(text):
         "words": words,
         "sentences": len(sents),
         "violations": v,
-        "per100w": {k: round(x * 100.0 / words, 2) for k, x in v.items()},
+        "per100w": {k: round(x * 100.0 / rate, 2) for k, x in v.items()},
         "total": total,
-        "total_per100w": round(total * 100.0 / words, 2),
+        "total_per100w": round(total * 100.0 / rate, 2),
         "slop": slop,
         "cl": total - slop,
-        "slop_per100w": round(slop * 100.0 / words, 2),
-        "cl_per100w": round((total - slop) * 100.0 / words, 2),
+        "slop_per100w": round(slop * 100.0 / rate, 2),
+        "cl_per100w": round((total - slop) * 100.0 / rate, 2),
         "typography": typo,
         "longest_sentence_words": max((wc(s) for s in sents), default=0),
         "sample_clerical": list(dict.fromkeys(ch))[:8],

@@ -7,7 +7,7 @@
 | File | Words | Total | Per 100 words | Longest sentence | slop | cl |
 |---|---|---|---|---|---|---|
 | `before.md` | 137 | 21 | 15.33 | 32 | 8 | 13 |
-| `after.md` | 170 | 4 | 2.35 | 17 | 0 | 4 |
+| `after.md` | 170 | 3 | 1.76 | 17 | 0 | 3 |
 
 Measured with `python3 en/ste-lint.py --breakdown`.
 
@@ -20,7 +20,7 @@ Measured with `python3 en/ste-lint.py --breakdown`.
 - Gave each correction an owner state: done on a date, or planned for a date. The original promised safeguards without either.
 - Removed the apology paragraph. The corrections are the apology.
 
-This is the one pair where the after text is longer than the before text, by 33 words. Precision costs words here, and the score still falls by 85 percent.
+This is the one pair where the after text is longer than the before text, by 33 words. Precision costs words here, and the score still falls by 88 percent.
 
 ## Provenance
 

@@ -94,6 +94,28 @@ PASSIVE_RE = re.compile(
 
 NOMINAL_RE = re.compile(
     r"\b\w{4,}(?:tion|sion|ment|ance|ence|ility|ization|isation)s?\b", re.I)
+# Domain nouns that match NOMINAL_RE but name technical concepts, not slop
+# (mirrors ru TECHNICAL_STEMS #33 and es #253). Full words; plurals fold in
+# _tech().
+TECHNICAL_NOUNS = frozenset({
+    "application", "authentication", "authorization", "compilation",
+    "compression", "configuration", "connection", "deletion", "deployment",
+    "description", "documentation", "deserialization", "encryption",
+    "eviction", "execution", "implementation", "initialization",
+    "installation", "integration", "maintainability", "migration",
+    "optimization", "production", "reconciliation", "reference",
+    "registration", "replication", "serialization", "subscription",
+    "synchronization", "transaction", "transmission", "validation",
+})
+
+
+def _tech(word):
+    """True if the word is a technical-register noun (plural folded)."""
+    w = word.lower()
+    return (w in TECHNICAL_NOUNS
+            or w.endswith("s") and w[:-1] in TECHNICAL_NOUNS)
+
+
 ING_MAIN_RE = re.compile(r"(?:^|(?<=[.!?]\s))\s*\w+ing\b", re.I)
 # Sentence-initial words that merely end in "-ing" and are not participle
 # openers (issue #13). Imperatives like "Bring the file." are good STE.
@@ -251,7 +273,8 @@ def lint(text):
     v["contraction"] = len(CONTRACTION_RE.findall(text))
     v["passive_voice"] = len(PASSIVE_RE.findall(text))
     v["ing_main_verb"] = _ing_main_count(text)
-    v["nominalization"] = len(NOMINAL_RE.findall(text))
+    v["nominalization"] = sum(1 for w in NOMINAL_RE.findall(text)
+                              if not _tech(w))
     cm = categorised_matches(text)
     bh = [ph for cat, ph, _ in cm if cat == "banned_word"]
     mh = [ph for cat, ph, _ in cm if cat == "marketing_adjective"]
@@ -403,6 +426,8 @@ def diagnostics(text):
                          (MODAL_RE, "modal_hedge")):
             for m in cre.finditer(s):
                 if cre is ING_MAIN_RE and m.group(0).strip().lower() in ING_STOP:
+                    continue
+                if cre is NOMINAL_RE and _tech(m.group(0)):
                     continue
                 out.append((i, cat, m.group(0), SUGGEST[cat]))
         _categorised_hits(s, i, out)

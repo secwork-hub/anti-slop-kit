@@ -167,6 +167,33 @@ class EnglishSpansAreChargedOnce(unittest.TestCase):
                                  "%s repeats a span in %s" % (name, rel))
 
 
+class EnglishTechnicalRegister(unittest.TestCase):
+    """Domain nouns must not fire nominalization (mirrors ru #33, es #253).
+
+    The eval grid showed the EN skill residual is dominated by words like
+    eviction, connection, reconciliation: API-doc vocabulary, not slop.
+    """
+
+    def test_technical_nouns_do_not_fire(self):
+        text = ("The eviction policy removes cold keys. Check the connection "
+                "string. Run the reconciliation job. See the documentation "
+                "and the deployments table.\n")
+        r = en.lint(text)
+        self.assertEqual(r["violations"]["nominalization"], 0)
+
+    def test_plural_technical_nouns_do_not_fire(self):
+        r = en.lint("Rotate the credentials. Review the references.\n")
+        self.assertEqual(r["violations"]["nominalization"], 0)
+
+    def test_real_nominalizations_still_fire(self):
+        r = en.lint("The implementation of the utilization of the cache.\n")
+        self.assertGreaterEqual(r["violations"]["nominalization"], 1)
+
+    def test_explain_skips_technical_nouns(self):
+        rows = en.diagnostics("Cache eviction happened.\n")
+        self.assertNotIn("nominalization", [r[1] for r in rows])
+
+
 class RussianRules(unittest.TestCase):
     def test_clerical(self):
         r = ru.lint("В целях проверки откройте файл.")
@@ -185,7 +212,11 @@ class RussianRules(unittest.TestCase):
 
     def test_nominalization(self):
         r = ru.lint("Обеспечение снижения нагрузки.")
-        self.assertGreaterEqual(r["violations"]["nominalization"], 2)
+        self.assertGreaterEqual(r["violations"]["nominalization"], 1)
+        # снижение is technical register now (allowlist); this pair still
+        # fires twice.
+        r2 = ru.lint("Выполнение обеспечения качества.")
+        self.assertGreaterEqual(r2["violations"]["nominalization"], 2)
 
     def test_passive_reflexive(self):
         r = ru.lint("Обращение к модели выполняется сервером.")

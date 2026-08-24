@@ -6,8 +6,8 @@
 
 | File | Words | Total | Per 100 words | Longest sentence | slop | cl |
 |---|---|---|---|---|---|---|
-| `before.md` | 150 | 33 | 22.00 | 30 | 16 | 17 |
-| `after.md` | 99 | 3 | 3.03 | 13 | 0 | 3 |
+| `before.md` | 150 | 32 | 21.33 | 30 | 16 | 16 |
+| `after.md` | 99 | 1 | 1.01 | 13 | 0 | 1 |
 
 Measured with `python3 en/ste-lint.py --breakdown`.
 

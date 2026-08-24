@@ -7,7 +7,7 @@
 | File | Words | Total | Per 100 words | Longest sentence | slop | cl |
 |---|---|---|---|---|---|---|
 | `before.ru.md` | 102 | 32 | 31.37 | 22 | 9 | 23 |
-| `after.ru.md` | 100 | 4 | 4.00 | 8 | 0 | 4 |
+| `after.ru.md` | 100 | 2 | 2.00 | 8 | 0 | 2 |
 
 Measured with `python3 ru/ru-ste-lint.py --breakdown`.
 

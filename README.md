@@ -541,16 +541,22 @@ Other tools for improving writing quality:
 
 ## Roadmap
 
+### Shipped (ahead of the Q4 plan)
+
+- Custom rule engine for user-defined patterns (`tools/aslint/custom_rules.py`,
+  `--rules rules.yaml`)
+- VSCode extension with real-time linting, diagnostics, and custom rules
+  (`vscode-extension/`)
+
 ### Current Focus (Q3 2026)
 
-- Improve test coverage to 90%+
+- Improve test coverage to 90%+ (branch coverage tracked via `.coveragerc`)
 - Create web interface for interactive analysis
 
 ### Planned Features (Q4 2026)
 
-- IDE plugins (VSCode, IntelliJ IDEA)
+- IntelliJ IDEA plugin (VSCode is already shipped)
 - REST API for remote analysis
-- Custom rule engine for user-defined patterns
 - Batch processing optimizations
 
 ### Future Vision (2027)

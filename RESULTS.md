@@ -80,7 +80,7 @@ Everything above is the **linter self-check**: it shows the linter reacts to the
 difference between slop and controlled prose. This section is the first **skill
 eval**: real model output, scored by the same linters.
 
-Setup: `deepseek-v4-flash-free` via a local OpenAI-compatible gateway (local gateway),
+Setup: `deepseek-v4-flash-free` via a local OpenAI-compatible gateway,
 six tasks per language, four prompt conditions, one generation per cell.
 EN 23/24 cells (one timeout on `en-05__banlist`), RU 24/24. The setup and the
 gateway recipe: `evals/README.md`.

@@ -4,7 +4,7 @@ The scores in `RESULTS.md` come from two hand-written texts per language. That
 is a smoke test. This directory holds the tools to measure for real.
 
 **Status: first full run executed 2026-08-04** via a local OpenAI-compatible gateway
-(local gateway at `127.0.0.1:8000`, key `<gateway-key>`, model `deepseek-v4-flash-free`).
+(any local OpenAI-compatible gateway; export `ANTI_SLOP_API_BASE` + `ANTI_SLOP_API_KEY`).
 
 en covered 23/28 cells with one timeout on `en-05__banlist`. ru covered 24/28.
 The tools have not generated the 07-task cells yet. The means below come
@@ -51,8 +51,8 @@ Against a local OpenAI-compatible gateway (no external network or key needed.
 This stack ships a gateway):
 
 ```sh
-export ANTI_SLOP_API_KEY=<gateway-key>
-export ANTI_SLOP_API_BASE=http://127.0.0.1:8000/v1   # local gateway
+export ANTI_SLOP_API_KEY=<your-gateway-key>
+export ANTI_SLOP_API_BASE=http://127.0.0.1:8000/v1   # any OpenAI-compatible endpoint
 python3 evals/run.py --model deepseek-v4-flash-free --lang en --out evals/outputs-en
 python3 evals/score.py                            # scores evals/tasks fixtures
 ```

@@ -47,9 +47,7 @@ def make_task(tasks_dir, task_id, source, rewritten, metadata=None):
     (task_dir / "source.md").write_text(source, encoding="utf-8")
     (task_dir / "rewritten.md").write_text(rewritten, encoding="utf-8")
     if metadata is not None:
-        (task_dir / "metadata.json").write_text(
-            json.dumps(metadata), encoding="utf-8"
-        )
+        (task_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
     return task_dir
 
 
@@ -64,14 +62,10 @@ class ExtractFacts(unittest.TestCase):
         self.assertTrue(any(f.startswith("timestamp:") for f in facts))
 
     def test_number_canonicalization_drops_thousands_separators(self):
-        self.assertEqual(
-            score.extract_facts("limit 1,247"), score.extract_facts("limit 1247")
-        )
+        self.assertEqual(score.extract_facts("limit 1,247"), score.extract_facts("limit 1247"))
 
     def test_percent_stays_distinct_from_plain_numbers(self):
-        self.assertNotEqual(
-            score.extract_facts("5% of calls"), score.extract_facts("5 calls")
-        )
+        self.assertNotEqual(score.extract_facts("5% of calls"), score.extract_facts("5 calls"))
 
     def test_timestamp_canonicalization(self):
         self.assertEqual(
@@ -117,9 +111,7 @@ class TaskScoring(unittest.TestCase):
 
     def test_factless_source_is_rejected(self):
         task_dir = make_task(self.tasks_dir, "en-01", "no facts here", "same")
-        self.assertEqual(
-            score.score_task(task_dir)["error"], "no_source_facts_extracted"
-        )
+        self.assertEqual(score.score_task(task_dir)["error"], "no_source_facts_extracted")
 
     def test_not_a_directory(self):
         result = score.score_task(self.tasks_dir / "ghost")
@@ -194,12 +186,8 @@ class Aggregation(unittest.TestCase):
         by_type = summary["by_task_type"]["api-doc"]
         self.assertEqual(by_type["task_count"], 2)
         self.assertEqual(summary["by_population"]["en"]["task_count"], 1)
-        self.assertEqual(
-            summary["by_population"]["en"]["aggregate_fidelity"], 1.0
-        )
-        self.assertLess(
-            summary["by_population"]["ru"]["aggregate_fidelity"], 1.0
-        )
+        self.assertEqual(summary["by_population"]["en"]["aggregate_fidelity"], 1.0)
+        self.assertLess(summary["by_population"]["ru"]["aggregate_fidelity"], 1.0)
 
     def test_task_filter_limits_the_run(self):
         summary = score.score_all(self.tasks_dir, task_filter="task-a")
@@ -269,16 +257,12 @@ class Cli(unittest.TestCase):
         )
 
     def test_empty_tasks_dir_exits_two(self):
-        self.assertEqual(
-            score.main(["--tasks-dir", str(self.tasks_dir), "--strict"]), 2
-        )
+        self.assertEqual(score.main(["--tasks-dir", str(self.tasks_dir), "--strict"]), 2)
 
     def test_strict_fails_on_metadata_errors(self):
         task_dir = make_task(self.tasks_dir, "en-01", SOURCE, SOURCE)
         (task_dir / "metadata.json").write_text("{bad", encoding="utf-8")
-        self.assertEqual(
-            score.main(["--tasks-dir", str(self.tasks_dir), "--strict"]), 1
-        )
+        self.assertEqual(score.main(["--tasks-dir", str(self.tasks_dir), "--strict"]), 1)
 
     def test_not_strict_tolerates_metadata_errors(self):
         task_dir = make_task(self.tasks_dir, "en-01", SOURCE, SOURCE)

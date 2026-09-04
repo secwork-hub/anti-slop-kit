@@ -242,10 +242,7 @@ class TestMain(WithTmpDir):
         source.write_text("# Source\n\nSome text with API_VERSION.")
         transmitted.write_text("# Transmitted\n\nSome text with API_VERSION.")
 
-        result = transmit_check.main([
-            "--require", "API_VERSION",
-            str(source), str(transmitted)
-        ])
+        result = transmit_check.main(["--require", "API_VERSION", str(source), str(transmitted)])
 
         self.assertEqual(result, 0)
 
@@ -257,10 +254,9 @@ class TestMain(WithTmpDir):
         source.write_text("# Source\n\nFirst alpha, then beta.")
         transmitted.write_text("# Transmitted\n\nFirst alpha, then beta.")
 
-        result = transmit_check.main([
-            "--order", "alpha", "--order", "beta",
-            str(source), str(transmitted)
-        ])
+        result = transmit_check.main(
+            ["--order", "alpha", "--order", "beta", str(source), str(transmitted)]
+        )
 
         self.assertEqual(result, 0)
 
@@ -272,10 +268,9 @@ class TestMain(WithTmpDir):
         source.write_text("# Source\n\nVersion 2.0 with API_KEY.")
         transmitted.write_text("# Transmitted\n\nVersion 2.0 with API_KEY.")
 
-        result = transmit_check.main([
-            "--require", "2.0", "--require", "API_KEY",
-            str(source), str(transmitted)
-        ])
+        result = transmit_check.main(
+            ["--require", "2.0", "--require", "API_KEY", str(source), str(transmitted)]
+        )
 
         self.assertEqual(result, 0)
 
@@ -316,8 +311,8 @@ class TestMain(WithTmpDir):
         transmitted.write_text("# Transmitted")
 
         result, out = captured(
-            transmit_check.main,
-            [str(self.tmp_path / "nonexistent.md"), str(transmitted)])
+            transmit_check.main, [str(self.tmp_path / "nonexistent.md"), str(transmitted)]
+        )
 
         self.assertEqual(result, 2)
         self.assertIn("error", out.lower())
@@ -354,17 +349,24 @@ class TestMain(WithTmpDir):
         source.write_text("# Source\n\nFirst alpha, then beta with API_KEY.")
         transmitted.write_text("# Transmitted\n\nFirst alpha, then beta with API_KEY.")
 
-        result = transmit_check.main([
-            "--require", "API_KEY",
-            "--order", "alpha",
-            "--require", "2.0",
-            "--order", "beta",
-            str(source), str(transmitted)
-        ])
+        result = transmit_check.main(
+            [
+                "--require",
+                "API_KEY",
+                "--order",
+                "alpha",
+                "--require",
+                "2.0",
+                "--order",
+                "beta",
+                str(source),
+                str(transmitted),
+            ]
+        )
 
         # Should handle mixed flags correctly
         self.assertIn(result, [0, 1])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

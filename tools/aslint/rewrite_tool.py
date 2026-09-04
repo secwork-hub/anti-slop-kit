@@ -50,30 +50,38 @@ def main(argv: list[str]) -> int:
         if a == "--lang":
             i += 1
             if i >= len(argv) or argv[i] not in ("en", "ru", "es", "de", "fr"):
-                emit({"ok": False, "tool": "validate_rewrite",
-                      "error": "--lang needs en, ru, es, de or fr"})
+                emit(
+                    {
+                        "ok": False,
+                        "tool": "validate_rewrite",
+                        "error": "--lang needs en, ru, es, de or fr",
+                    }
+                )
                 return 2
             lang = argv[i]
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
         elif a.startswith("--"):
-            emit({"ok": False, "tool": "validate_rewrite",
-                  "error": f"unknown option {a}"})
+            emit({"ok": False, "tool": "validate_rewrite", "error": f"unknown option {a}"})
             return 2
         else:
             files.append(a)
         i += 1
     if len(files) != 2:
-        emit({"ok": False, "tool": "validate_rewrite",
-              "error": "usage: rewrite_tool.py ORIGINAL.md REWRITE.md"})
+        emit(
+            {
+                "ok": False,
+                "tool": "validate_rewrite",
+                "error": "usage: rewrite_tool.py ORIGINAL.md REWRITE.md",
+            }
+        )
         return 2
     try:
         original = pathlib.Path(files[0]).read_text(encoding="utf-8")
         rewrite = pathlib.Path(files[1]).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        emit({"ok": False, "tool": "validate_rewrite",
-              "error": str(exc)})
+        emit({"ok": False, "tool": "validate_rewrite", "error": str(exc)})
         return 2
     result = validate_rewrite(original, rewrite, lang)
     emit(result)

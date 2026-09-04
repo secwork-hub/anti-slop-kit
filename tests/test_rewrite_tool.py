@@ -208,8 +208,9 @@ class TestMain(WithTmpDir):
         original.write_text("# Test")
         rewrite.write_text("# Test")
 
-        result, out = captured(rewrite_tool.main,
-                               ["--lang", "invalid", str(original), str(rewrite)])
+        result, out = captured(
+            rewrite_tool.main, ["--lang", "invalid", str(original), str(rewrite)]
+        )
 
         self.assertEqual(result, 2)
         self.assertIn("error", out.lower())
@@ -222,8 +223,7 @@ class TestMain(WithTmpDir):
         original.write_text("# Test")
         rewrite.write_text("# Test")
 
-        result, out = captured(rewrite_tool.main,
-                               ["--lang", str(original), str(rewrite)])
+        result, out = captured(rewrite_tool.main, ["--lang", str(original), str(rewrite)])
 
         self.assertEqual(result, 2)
         self.assertIn("error", out.lower())
@@ -269,8 +269,7 @@ class TestMain(WithTmpDir):
         file2.write_text("# Test")
         file3.write_text("# Test")
 
-        result, out = captured(rewrite_tool.main,
-                               [str(file1), str(file2), str(file3)])
+        result, out = captured(rewrite_tool.main, [str(file1), str(file2), str(file3)])
 
         self.assertEqual(result, 2)
         self.assertIn("error", out.lower())
@@ -281,8 +280,8 @@ class TestMain(WithTmpDir):
         rewrite.write_text("# Test")
 
         result, out = captured(
-            rewrite_tool.main,
-            [str(self.tmp_path / "nonexistent.md"), str(rewrite)])
+            rewrite_tool.main, [str(self.tmp_path / "nonexistent.md"), str(rewrite)]
+        )
 
         self.assertEqual(result, 2)
         self.assertIn("error", out.lower())
@@ -314,5 +313,5 @@ class TestMain(WithTmpDir):
         self.assertEqual(result, 1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

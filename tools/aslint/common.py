@@ -52,10 +52,12 @@ def run_linter(lang, path):
         raise ValueError(f"unknown language: {lang}")
     proc = subprocess.run(
         [sys.executable, str(linter), "--json", str(path)],
-        capture_output=True, text=True, cwd=str(KIT_ROOT))
+        capture_output=True,
+        text=True,
+        cwd=str(KIT_ROOT),
+    )
     if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip()
-                           or f"linter exited {proc.returncode}")
+        raise RuntimeError(proc.stderr.strip() or f"linter exited {proc.returncode}")
     payload = json.loads(proc.stdout)
     return next(iter(payload.values()))
 
@@ -93,18 +95,18 @@ def fidelity_tokens(text):
         urls.add(m.group(0).rstrip(".,;:!?"))
     rest = URL_RE.sub(" ", text)
     numbers = sorted(set(NUMBER_RE.findall(rest)))
-    identifiers = sorted({tok for tok in IDENTIFIER_RE.findall(rest)
-                          if "_" in tok})
-    return {"numbers": numbers, "identifiers": identifiers,
-            "urls": sorted(urls)}
+    identifiers = sorted({tok for tok in IDENTIFIER_RE.findall(rest) if "_" in tok})
+    return {"numbers": numbers, "identifiers": identifiers, "urls": sorted(urls)}
 
 
 def lost_tokens(source, transmitted):
     """Diff the fidelity groups. Returns groups -> missing list."""
     src = fidelity_tokens(source)
     dst = fidelity_tokens(transmitted)
-    return {group: [tok for tok in src[group] if tok not in set(dst[group])]
-            for group in ("numbers", "identifiers", "urls")}
+    return {
+        group: [tok for tok in src[group] if tok not in set(dst[group])]
+        for group in ("numbers", "identifiers", "urls")
+    }
 
 
 def emit(obj):

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Generate eval outputs for the four conditions and record the run.
 
 Calls an OpenAI-compatible chat completions endpoint once per task, condition
@@ -138,8 +137,9 @@ def utc_stamp(now=None):
     return now.strftime("%Y%m%dT%H%M%SZ")
 
 
-def generate(lang, model, out, record, repeat=1, timeout=180, caller=None,
-             base="", key="", stream=None):
+def generate(
+    lang, model, out, record, repeat=1, timeout=180, caller=None, base="", key="", stream=None
+):
     """Run every cell and write both the scoring copy and the run record.
 
     `caller` is injected so the harness can be tested without a network: it
@@ -183,7 +183,7 @@ def generate(lang, model, out, record, repeat=1, timeout=180, caller=None,
                     continue
                 try:
                     answer, raw = caller(system, user)
-                except Exception as error:      # noqa: BLE001 - recorded, not raised
+                except Exception as error:  # noqa: BLE001 - recorded, not raised
                     entry["status"] = "failed"
                     entry["error"] = "%s: %s" % (type(error).__name__, error)
                     entries.append(entry)
@@ -193,7 +193,8 @@ def generate(lang, model, out, record, repeat=1, timeout=180, caller=None,
                 target.write_text(answer, encoding="utf-8")
                 (record / "outputs" / ("%s.md" % name)).write_text(answer, encoding="utf-8")
                 (record / "raw" / ("%s.json" % name)).write_text(
-                    json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+                    json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
                 entry["status"] = "written"
                 entry["words"] = len(answer.split())
                 entries.append(entry)
@@ -224,8 +225,9 @@ def main(argv):
     parser.add_argument("--model", required=True)
     parser.add_argument("--lang", required=True, choices=["en", "ru"])
     parser.add_argument("--out", default="evals/outputs")
-    parser.add_argument("--runs", default="evals/runs",
-                        help="where the immutable run record is written")
+    parser.add_argument(
+        "--runs", default="evals/runs", help="where the immutable run record is written"
+    )
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args(argv)
@@ -239,28 +241,43 @@ def main(argv):
     started = utc_stamp()
     record = pathlib.Path(args.runs) / ("%s__%s__%s" % (started, args.lang, slug(args.model)))
     entries, failures = generate(
-        args.lang, args.model, args.out, record,
-        repeat=args.repeat, timeout=args.timeout, base=base, key=key)
+        args.lang,
+        args.model,
+        args.out,
+        record,
+        repeat=args.repeat,
+        timeout=args.timeout,
+        base=base,
+        key=key,
+    )
 
-    meta = manifest(args.lang, args.model, base, args.repeat, args.timeout,
-                    entries, started, utc_stamp())
+    meta = manifest(
+        args.lang, args.model, base, args.repeat, args.timeout, entries, started, utc_stamp()
+    )
     (record / "manifest.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     # The old run.json overwrote itself every run and lost the history it was
     # supposed to keep. It stays for the scorer's sake and now points at the record.
     (pathlib.Path(args.out) / "run.json").write_text(
-        json.dumps({"model": args.model, "lang": args.lang, "repeat": args.repeat,
-                    "record": str(record)}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
+        json.dumps(
+            {"model": args.model, "lang": args.lang, "repeat": args.repeat, "record": str(record)},
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
     counts = meta["counts"]
-    print("%d cells: %s" % (meta["cells"], ", ".join(
-        "%s %d" % (name, counts[name]) for name in sorted(counts))))
+    print(
+        "%d cells: %s"
+        % (meta["cells"], ", ".join("%s %d" % (name, counts[name]) for name in sorted(counts)))
+    )
     print("record: %s" % record)
     if counts.get("skipped_existing") and not counts.get("written"):
-        print("nothing new was generated: every output file already existed",
-              file=sys.stderr)
+        print("nothing new was generated: every output file already existed", file=sys.stderr)
     return 1 if failures else 0
 
 

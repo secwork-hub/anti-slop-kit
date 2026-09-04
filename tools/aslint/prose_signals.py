@@ -23,9 +23,7 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 UNCLOSED_HTML_COMMENT_RE = re.compile(r"<!--.*\Z", re.S)
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?\u2026])\s+")
 # headings, list items, blockquotes, and indented code are structure, not prose
-NON_PROSE_LINE_RE = re.compile(
-    r"^(?: {4,}\S|\s*(?:#{1,6}\s|[-*+\u2022]\s|\d+[.)]\s|>))"
-)
+NON_PROSE_LINE_RE = re.compile(r"^(?: {4,}\S|\s*(?:#{1,6}\s|[-*+\u2022]\s|\d+[.)]\s|>))")
 
 # ponytail: fixed thresholds, expose via --rules-style config if users need per-repo tuning
 UNIFORM_RHYTHM_AT = 0.8
@@ -130,5 +128,9 @@ def prose_signals(text):
         advisories.append("repeated_sentence_heads")
     if st:
         advisories.append("staccato_punchlines")
-    return {"burstiness": b, "starter_repetition": sr,
-            "staccato_punchlines": st, "advisories": advisories}
+    return {
+        "burstiness": b,
+        "starter_repetition": sr,
+        "staccato_punchlines": st,
+        "advisories": advisories,
+    }

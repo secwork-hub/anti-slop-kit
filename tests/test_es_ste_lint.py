@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Tests for the Spanish linter (es-ste-lint.py).
 
 Written in unittest form so scripts/check.sh collects it; covers the
@@ -46,8 +45,7 @@ class TestEsLintBasic(WithTmpDir):
 
     def test_lint_returns_expected_structure(self):
         result = es_ste_lint.lint("El servidor reinicia el servicio.")
-        for key in ("words", "violations", "total", "total_per100w",
-                    "longest_sentence"):
+        for key in ("words", "violations", "total", "total_per100w", "longest_sentence"):
             self.assertIn(key, result)
 
     def test_clean_spanish_text_scores_zero(self):
@@ -87,15 +85,16 @@ class TestTechnicalRegister(unittest.TestCase):
     """
 
     def test_technical_cion_words_do_not_fire(self):
-        text = ("La configuración del sistema. La instalación del paquete. "
-                "Inicia sesión. Verifica la conexión. La documentación del "
-                "sistema de gestión. El funcionamiento es estable.\n")
+        text = (
+            "La configuración del sistema. La instalación del paquete. "
+            "Inicia sesión. Verifica la conexión. La documentación del "
+            "sistema de gestión. El funcionamiento es estable.\n"
+        )
         self.assertEqual(es_ste_lint.lint(text)["violations"]["nominalization"], 0)
 
     def test_real_nominalizations_still_fire(self):
         text = "La utilización de la realización del proceso.\n"
-        self.assertGreaterEqual(
-            es_ste_lint.lint(text)["violations"]["nominalization"], 2)
+        self.assertGreaterEqual(es_ste_lint.lint(text)["violations"]["nominalization"], 2)
 
     def test_the_clean_sample_carries_no_nominalization(self):
         text = (ROOT / "es/samples/skill.md").read_text(encoding="utf-8")
@@ -121,9 +120,7 @@ class TestJsonOutput(WithTmpDir):
         self.assertIn("total_per100w", payload[path])
 
     def test_json_with_max_gate_still_fails_above(self):
-        path = self.write(
-            "slop.md",
-            "Esta solución innovadora y revolucionaria es muy robusta.\n")
+        path = self.write("slop.md", "Esta solución innovadora y revolucionaria es muy robusta.\n")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code = es_ste_lint.main(["--json", "--max", "0", path])
@@ -148,8 +145,15 @@ class TestEsParity(WithTmpDir):
 
     def test_result_carries_en_shaped_fields(self):
         r = es_ste_lint.lint("Esta solución innovadora es básicamente perfecta.\n")
-        for key in ("sentences", "longest_sentence_words", "slop", "cl",
-                    "slop_per100w", "cl_per100w", "per100w"):
+        for key in (
+            "sentences",
+            "longest_sentence_words",
+            "slop",
+            "cl",
+            "slop_per100w",
+            "cl_per100w",
+            "per100w",
+        ):
             self.assertIn(key, r)
         self.assertEqual(r["slop"] + r["cl"], r["total"])
         self.assertGreater(r["slop"], 0)
@@ -157,8 +161,10 @@ class TestEsParity(WithTmpDir):
     def test_slop_split_counts_the_phrase_categories(self):
         r = es_ste_lint.lint("En el mundo de hoy esta solución innovadora.\n")
         v = r["violations"]
-        self.assertEqual(r["slop"], v["clerical_phrase"] + v["marketing_language"]
-                         + v["ai_slop"] + v["hedge_word"])
+        self.assertEqual(
+            r["slop"],
+            v["clerical_phrase"] + v["marketing_language"] + v["ai_slop"] + v["hedge_word"],
+        )
 
     def test_breakdown_line_carries_components(self):
         path = self.write("s.md", "En el mundo de hoy la configuración funciona.\n")
@@ -170,8 +176,7 @@ class TestEsParity(WithTmpDir):
         self.assertIn("cl=", buf.getvalue())
 
     def test_only_slop_gates_on_the_slop_component(self):
-        path = self.write("s.md",
-                          "En el mundo de hoy la configuración del servidor es estable.\n")
+        path = self.write("s.md", "En el mundo de hoy la configuración del servidor es estable.\n")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(es_ste_lint.main(["--only", "cl", "--max", "0", path]), 0)
         with contextlib.redirect_stdout(io.StringIO()):

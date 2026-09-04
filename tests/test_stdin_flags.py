@@ -20,7 +20,10 @@ class StdinAndFlagsDeFr(unittest.TestCase):
     def run_linter(self, linter, args, stdin_text=None):
         return subprocess.run(
             [sys.executable, str(ROOT / linter)] + args,
-            input=stdin_text, capture_output=True, text=True)
+            input=stdin_text,
+            capture_output=True,
+            text=True,
+        )
 
     def test_stdin_mode_returns_a_result(self):
         """The usage line promises `cat draft.md | ...` — it must work."""

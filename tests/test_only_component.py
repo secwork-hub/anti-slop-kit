@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Tests for --only, the flag that gates one component of the score.
 
 The split from issue #2 exists so that CI can hold slop at zero while the
@@ -47,16 +46,21 @@ ru = load(RU_LINTER, "ru_lint")
 
 def lint(linter, *args):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    proc = subprocess.run([sys.executable, str(linter)] + [str(a) for a in args],
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
-    return (proc.returncode,
-            proc.stdout.decode("utf-8", "replace"),
-            proc.stderr.decode("utf-8", "replace"))
+    proc = subprocess.run(
+        [sys.executable, str(linter)] + [str(a) for a in args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    return (
+        proc.returncode,
+        proc.stdout.decode("utf-8", "replace"),
+        proc.stderr.decode("utf-8", "replace"),
+    )
 
 
 def categories(out):
-    return [m.group(1) for m in
-            (EXPLAIN_ROW.match(line) for line in out.splitlines()) if m]
+    return [m.group(1) for m in (EXPLAIN_ROW.match(line) for line in out.splitlines()) if m]
 
 
 def summary(out):
@@ -96,8 +100,9 @@ class ExplainRespectsTheFlag(unittest.TestCase):
         cats = categories(out)
         self.assertTrue(cats, "nothing was listed")
         for cat in cats:
-            self.assertIn(cat, en.SLOP_CATEGORIES,
-                          "--only slop listed %r, which the gate ignores" % cat)
+            self.assertIn(
+                cat, en.SLOP_CATEGORIES, "--only slop listed %r, which the gate ignores" % cat
+            )
 
     def test_only_cl_hides_banned_words(self):
         _, out, _ = lint(EN_LINTER, "--only", "cl", "--explain", EN_DIRTY)
@@ -116,13 +121,11 @@ class ExplainRespectsTheFlag(unittest.TestCase):
         _, full, _ = lint(EN_LINTER, "--explain", EN_DIRTY)
         _, slop, _ = lint(EN_LINTER, "--only", "slop", "--explain", EN_DIRTY)
         _, cl, _ = lint(EN_LINTER, "--only", "cl", "--explain", EN_DIRTY)
-        self.assertEqual(sorted(categories(full)),
-                         sorted(categories(slop) + categories(cl)))
+        self.assertEqual(sorted(categories(full)), sorted(categories(slop) + categories(cl)))
 
     def test_github_annotations_are_filtered_as_well(self):
         """CI annotations must match the check that failed the build."""
-        _, out, _ = lint(EN_LINTER, "--only", "slop", "--format", "github",
-                         EN_DIRTY)
+        _, out, _ = lint(EN_LINTER, "--only", "slop", "--format", "github", EN_DIRTY)
         titles = re.findall(r"title=([^:]+)::", out)
         self.assertTrue(titles)
         for title in titles:
@@ -148,8 +151,7 @@ class SummaryMatchesTheGate(unittest.TestCase):
         """No marker and the combined score when the flag is absent."""
         _, out, _ = lint(EN_LINTER, EN_DIRTY)
         self.assertNotIn("only=", out)
-        self.assertEqual(summary(out)[0],
-                         en.lint(EN_DIRTY.read_text(encoding="utf-8"))["total"])
+        self.assertEqual(summary(out)[0], en.lint(EN_DIRTY.read_text(encoding="utf-8"))["total"])
 
     def test_russian_summary_follows_the_flag(self):
         _, full, _ = lint(RU_LINTER, "--breakdown", RU_DIRTY)
@@ -164,8 +166,7 @@ class Gating(unittest.TestCase):
     def test_a_clean_file_passes_a_zero_slop_gate(self):
         for linter, sample in ((EN_LINTER, EN_CLEAN), (RU_LINTER, RU_CLEAN)):
             code, _, err = lint(linter, "--only", "slop", "--max", "0", sample)
-            self.assertEqual(code, 0, "%s failed a zero-slop gate: %s"
-                             % (sample.name, err))
+            self.assertEqual(code, 0, "%s failed a zero-slop gate: %s" % (sample.name, err))
 
     def test_the_same_file_fails_a_zero_cl_gate(self):
         """after.md still has controlled-language findings. That is the design."""

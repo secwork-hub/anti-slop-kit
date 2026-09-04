@@ -104,7 +104,9 @@ class TestGermanLintPatterns(WithTmpDir):
         # Should detect marketing terms
         self.assertGreaterEqual(result["violations"], 2)
         findings_text = " ".join([f["word"] for f in result["findings"]])
-        self.assertTrue("revolutionär" in findings_text.lower() or "robust" in findings_text.lower())
+        self.assertTrue(
+            "revolutionär" in findings_text.lower() or "robust" in findings_text.lower()
+        )
 
     def test_detects_filler_phrases(self):
         """Test that filler phrases are detected."""
@@ -190,5 +192,5 @@ class TestGermanLintCLI(WithTmpDir):
         self.assertIn("{", out)  # JSON output contains braces
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

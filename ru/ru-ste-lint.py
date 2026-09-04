@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ru-ste-lint - anti-slop linter for Russian technical prose.
 
@@ -27,77 +26,188 @@ To exclude a region from the score, wrap it:
 This file is standalone on purpose. A skill directory is copied as a unit,
 so the linter must not import anything outside the standard library.
 """
-import re, sys, json, glob, os
+
+import glob
+import json
+import os
+import re
+import sys
 
 # --- lexicon -----------------------------------------------------------------
 
 CLERICAL = [
-    "в целях", "с целью", "в случае если", "в случае, если", "при наличии",
-    "при отсутствии", "в связи с тем что", "в связи с тем, что",
-    "в соответствии с", "в рамках", "в части", "в отношении", "по вопросу",
-    "на предмет", "в целом ряде случаев", "в настоящее время",
-    "на сегодняшний день", "в данный момент", "данный", "данного", "данной",
-    "данные меры", "вышеуказанный", "вышеупомянутый", "нижеследующий",
-    "осуществлять", "осуществляется", "осуществляют", "осуществление",
-    "производить", "производится", "производятся", "реализовывать",
-    "реализуется", "обеспечивать", "обеспечивается", "позволяет обеспечить",
-    "имеет место", "является", "являются", "являлся", "представляет собой",
-    "путем", "посредством", "ввиду того что", "с тем чтобы",
-    "для того чтобы", "необходимо отметить", "следует отметить",
-    "стоит отметить", "важно понимать", "важно отметить", "нужно понимать",
-    "как известно", "не секрет что", "не секрет, что",
-    "произвести", "осуществить", "нельзя не отметить", "в настоящий момент",
+    "в целях",
+    "с целью",
+    "в случае если",
+    "в случае, если",
+    "при наличии",
+    "при отсутствии",
+    "в связи с тем что",
+    "в связи с тем, что",
+    "в соответствии с",
+    "в рамках",
+    "в части",
+    "в отношении",
+    "по вопросу",
+    "на предмет",
+    "в целом ряде случаев",
+    "в настоящее время",
+    "на сегодняшний день",
+    "в данный момент",
+    "данный",
+    "данного",
+    "данной",
+    "данные меры",
+    "вышеуказанный",
+    "вышеупомянутый",
+    "нижеследующий",
+    "осуществлять",
+    "осуществляется",
+    "осуществляют",
+    "осуществление",
+    "производить",
+    "производится",
+    "производятся",
+    "реализовывать",
+    "реализуется",
+    "обеспечивать",
+    "обеспечивается",
+    "позволяет обеспечить",
+    "имеет место",
+    "является",
+    "являются",
+    "являлся",
+    "представляет собой",
+    "путем",
+    "посредством",
+    "ввиду того что",
+    "с тем чтобы",
+    "для того чтобы",
+    "необходимо отметить",
+    "следует отметить",
+    "стоит отметить",
+    "важно понимать",
+    "важно отметить",
+    "нужно понимать",
+    "как известно",
+    "не секрет что",
+    "не секрет, что",
+    "произвести",
+    "осуществить",
+    "нельзя не отметить",
+    "в настоящий момент",
 ]
 
 MARKETING = [
-    "инновационный", "инновационное", "инновационная", "уникальный",
-    "уникальное", "уникальная", "передовой", "передовые", "передовых",
-    "лидирующий", "лидирующие", "ведущий поставщик", "мощный", "мощная",
-    "мощные", "гибкий инструмент", "надежное решение",
-    "качественный сервис", "комплексный подход", "индивидуальный подход",
-    "команда профессионалов", "широкий спектр", "широкий ассортимент",
-    "бесшовный", "бесшовная", "бесшовно", "революционный", "прорывной",
-    "первоклассный", "высокотехнологичный", "беспрецедентный",
-    "максимально эффективно", "оптимальное решение", "лучшие практики",
-    "в кратчайшие сроки", "мирового уровня",
+    "инновационный",
+    "инновационное",
+    "инновационная",
+    "уникальный",
+    "уникальное",
+    "уникальная",
+    "передовой",
+    "передовые",
+    "передовых",
+    "лидирующий",
+    "лидирующие",
+    "ведущий поставщик",
+    "мощный",
+    "мощная",
+    "мощные",
+    "гибкий инструмент",
+    "надежное решение",
+    "качественный сервис",
+    "комплексный подход",
+    "индивидуальный подход",
+    "команда профессионалов",
+    "широкий спектр",
+    "широкий ассортимент",
+    "бесшовный",
+    "бесшовная",
+    "бесшовно",
+    "революционный",
+    "прорывной",
+    "первоклассный",
+    "высокотехнологичный",
+    "беспрецедентный",
+    "максимально эффективно",
+    "оптимальное решение",
+    "лучшие практики",
+    "в кратчайшие сроки",
+    "мирового уровня",
 ]
 
 AI_SLOP = [
-    "давайте разберемся", "давайте рассмотрим",
-    "погрузимся", "давайте погрузимся", "в современном мире",
-    "в эпоху цифровизации", "в мире технологий", "отличный вопрос",
-    "надеюсь, это помогло", "надеюсь это помогло", "надеюсь, я помог",
-    "если коротко", "подводя итог", "в заключение хочется",
-    "стоит подчеркнуть", "игра меняется", "меняет правила игры",
-    "не просто инструмент", "это не просто", "четко, по делу, без воды",
-    "без лишней воды", "простыми словами говоря",
+    "давайте разберемся",
+    "давайте рассмотрим",
+    "погрузимся",
+    "давайте погрузимся",
+    "в современном мире",
+    "в эпоху цифровизации",
+    "в мире технологий",
+    "отличный вопрос",
+    "надеюсь, это помогло",
+    "надеюсь это помогло",
+    "надеюсь, я помог",
+    "если коротко",
+    "подводя итог",
+    "в заключение хочется",
+    "стоит подчеркнуть",
+    "игра меняется",
+    "меняет правила игры",
+    "не просто инструмент",
+    "это не просто",
+    "четко, по делу, без воды",
+    "без лишней воды",
+    "простыми словами говоря",
 ]
 
 HEDGE = [
-    "возможно", "вероятно", "как правило", "в большинстве случаев",
-    "может быть", "скорее всего", "в некотором смысле", "довольно часто",
-    "относительно", "достаточно часто", "в принципе", "по сути",
-    "фактически", "в общем-то", "так сказать",
-    "на самом деле", "своего рода", "в плане",
+    "возможно",
+    "вероятно",
+    "как правило",
+    "в большинстве случаев",
+    "может быть",
+    "скорее всего",
+    "в некотором смысле",
+    "довольно часто",
+    "относительно",
+    "достаточно часто",
+    "в принципе",
+    "по сути",
+    "фактически",
+    "в общем-то",
+    "так сказать",
+    "на самом деле",
+    "своего рода",
+    "в плане",
 ]
 
 # verbal-noun suffixes (nominalization)
 NOMINAL_RE = re.compile(
     r"\b[а-яё]{3,}(?:ание|ения|ение|аний|ений|ация|ации|аций|ирование|"
-    r"ирования|ированию|изация|изации)\b", re.I)
+    r"ирования|ированию|изация|изации)\b",
+    re.I,
+)
 
 # participles: -ущий/-ющий/-ащий/-ящий/-вший/-нный/-емый/-имый
 PARTICIPLE_RE = re.compile(
     r"\b[а-яё]{3,}(?:ующ|ирующ|ующи|ющий|ющая|ющее|ющие|ющих|ющим|ющего|"
     r"ащий|ящий|ящая|ящие|ящих|вший|вшая|вшие|вших|вшего|"
     r"нный|нная|нное|нные|нных|нным|нного|емый|емая|емые|емых|имый|имая|имые)\b",
-    re.I)
+    re.I,
+)
 
 # Лексикализованные прилагательные на -щий, а не причастия (issue #14):
 # «следующий раздел» не образовано от глагола в контексте документации.
 PARTICIPLE_STOP = (
-    "следующ", "соответствующ", "настоящ", "подходящ", "существующ",
-    "вышеупомянут", "нижеследующ",
+    "следующ",
+    "соответствующ",
+    "настоящ",
+    "подходящ",
+    "существующ",
+    "вышеупомянут",
+    "нижеследующ",
 )
 
 # Технический регистр (issue #33): стандартная терминология
@@ -107,59 +217,136 @@ PARTICIPLE_STOP = (
 # префиксу (основа ловит все словоформы).
 TECHNICAL_STEMS = (
     # storage / cache / eviction / deletion / usage
-    "кэшировани", "кешировани", "кэширу", "кеширу",
-    "вытеснени", "вытесня", "удалени", "удаля",
-    "использовани", "использу", "хранени", "храня",
+    "кэшировани",
+    "кешировани",
+    "кэширу",
+    "кеширу",
+    "вытеснени",
+    "вытесня",
+    "удалени",
+    "удаля",
+    "использовани",
+    "использу",
+    "хранени",
+    "храня",
     # connect / process / compress / encrypt / auth / config
-    "подключени", "подключа", "соединени", "соединя",
-    "обработк", "обрабатыва", "сжати", "шифровани",
-    "аутентификаци", "авторизаци", "конфигураци", "настраива",
-    "интеграци", "маршрутизаци", "инициализаци", "оптимизаци",
-    "оптимизиру", "миграци", "синхронизаци", "синхронизиру",
-    "развертывани", "архивировани", "буферизаци", "транзакци",
-    "сериализаци", "десериализаци", "компиляци", "валидаци",
+    "подключени",
+    "подключа",
+    "соединени",
+    "соединя",
+    "обработк",
+    "обрабатыва",
+    "сжати",
+    "шифровани",
+    "аутентификаци",
+    "авторизаци",
+    "конфигураци",
+    "настраива",
+    "интеграци",
+    "маршрутизаци",
+    "инициализаци",
+    "оптимизаци",
+    "оптимизиру",
+    "миграци",
+    "синхронизаци",
+    "синхронизиру",
+    "развертывани",
+    "архивировани",
+    "буферизаци",
+    "транзакци",
+    "сериализаци",
+    "десериализаци",
+    "компиляци",
+    "валидаци",
     # lifecycle / transport / support / overlap
-    "запуска", "останавлива", "переда", "поддержива", "пересека",
+    "запуска",
+    "останавлива",
+    "переда",
+    "поддержива",
+    "пересека",
     # doc vocabulary that names things, not actions (значения, поведение…)
-    "значени", "предложени", "поведени", "назначени", "попадани",
-    "срабатыва", "снижени", "падени",
+    "значени",
+    "предложени",
+    "поведени",
+    "назначени",
+    "попадани",
+    "срабатыва",
+    "снижени",
+    "падени",
     # participles / short passives typical for docs (deprecated, allowed, expected…)
-    "устаревш", "допустим", "ожидаем", "встроенн", "настроен",
-    "задокументирован", "зарегистрирован", "сохранен", "загружен",
-    "скачан", "обновлен", "установлен", "удален", "добавлен",
-    "изменен", "создан", "сгенерирован", "получен", "отправлен",
-    "преобразован", "проверен", "протестирован", "развернут",
-    "сконфигурирован", "активирован", "инициализирован",
-    "перезапущен", "завершен", "заблокирован", "разблокирован",
-    "авторизован", "аутентифицирован", "инсталлирован", "описан",
-    "определен", "указан", "задан", "включен", "выключен",
-    "ограничен", "отсортирован", "отфильтрован", "извлечен",
-    "применен", "вызываем", "возвращаем", "предоставляем",
-    "требуем", "выполняем",
+    "устаревш",
+    "допустим",
+    "ожидаем",
+    "встроенн",
+    "настроен",
+    "задокументирован",
+    "зарегистрирован",
+    "сохранен",
+    "загружен",
+    "скачан",
+    "обновлен",
+    "установлен",
+    "удален",
+    "добавлен",
+    "изменен",
+    "создан",
+    "сгенерирован",
+    "получен",
+    "отправлен",
+    "преобразован",
+    "проверен",
+    "протестирован",
+    "развернут",
+    "сконфигурирован",
+    "активирован",
+    "инициализирован",
+    "перезапущен",
+    "завершен",
+    "заблокирован",
+    "разблокирован",
+    "авторизован",
+    "аутентифицирован",
+    "инсталлирован",
+    "описан",
+    "определен",
+    "указан",
+    "задан",
+    "включен",
+    "выключен",
+    "ограничен",
+    "отсортирован",
+    "отфильтрован",
+    "извлечен",
+    "применен",
+    "вызываем",
+    "возвращаем",
+    "предоставляем",
+    "требуем",
+    "выполняем",
 )
 
 # gerunds
-GERUND_RE = re.compile(
-    r"\b[а-яё]{3,}(?:ывая|ивая|уя|юя|авши|ивши|вшись|ясь|аясь|уясь)\b", re.I)
+GERUND_RE = re.compile(r"\b[а-яё]{3,}(?:ывая|ивая|уя|юя|авши|ивши|вшись|ясь|аясь|уясь)\b", re.I)
 
 # passive: reflexive -ся present/past + short participles
-PASSIVE_RE = re.compile(
-    r"\b[а-яё]{3,}(?:ется|ются|ался|алась|алось|ались|ится|ятся)\b", re.I)
+PASSIVE_RE = re.compile(r"\b[а-яё]{3,}(?:ется|ются|ался|алась|алось|ались|ится|ятся)\b", re.I)
 SHORT_PASSIVE_RE = re.compile(
     r"\b(?:был[аио]?|будет|будут|быть)\s+[а-яё]{3,}(?:ан|ана|ано|аны|ен|ена|ено|ены|т|та|то|ты)\b",
-    re.I)
+    re.I,
+)
 
 WORD_RE = re.compile(r"[А-Яа-яЁёA-Za-z0-9][А-Яа-яЁёA-Za-z0-9'’\-/]*")
 GEN_NOUN_RE = re.compile(
     r"\b[а-яё]{4,}(?:ия|ии|ов|ей|ам|ах|ями|ости|ения|ания)\s+"
     r"[а-яё]{4,}(?:ия|ии|ов|ей|ам|ах|ями|ости|ения|ания)\s+"
-    r"[а-яё]{4,}(?:ия|ии|ов|ей|ам|ах|ями|ости|ения|ания)\b", re.I)
+    r"[а-яё]{4,}(?:ия|ии|ов|ей|ам|ах|ями|ости|ения|ания)\b",
+    re.I,
+)
 
 # --- markup that must not be scored -------------------------------------------
 
 FRONTMATTER_RE = re.compile(r"\A---\r?\n.*?\r?\n---\r?\n", re.S)
-IGNORE_RE = re.compile(
-    r"<!--\s*anti-slop:\s*off\s*-->.*?<!--\s*anti-slop:\s*on\s*-->", re.S | re.I)
+IGNORE_RE = re.compile(r"<!--\s*anti-slop:\s*off\s*-->.*?<!--\s*anti-slop:\s*on\s*-->", re.S | re.I)
 FENCE_RE = re.compile(r"```.*?```", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -375,21 +562,34 @@ SUGGEST = {
 }
 
 REPLACE = {
-    "осуществлять": "делать", "осуществляется": "идёт",
-    "осуществление": "работа", "является": "— (тире или прямое сказуемое)",
+    "осуществлять": "делать",
+    "осуществляется": "идёт",
+    "осуществление": "работа",
+    "является": "— (тире или прямое сказуемое)",
     "являются": "— (тире или прямое сказуемое)",
-    "представляет собой": "— (тире)", "в целях": "чтобы",
-    "с целью": "чтобы", "для того чтобы": "чтобы",
-    "в случае если": "если", "в случае, если": "если",
-    "при наличии": "если есть", "при отсутствии": "если нет",
-    "в настоящее время": "сейчас", "на сегодняшний день": "сейчас",
-    "в данный момент": "сейчас", "данный": "этот",
-    "данного": "этого", "данной": "этой",
-    "вышеуказанный": "названный выше", "путем": "через",
+    "представляет собой": "— (тире)",
+    "в целях": "чтобы",
+    "с целью": "чтобы",
+    "для того чтобы": "чтобы",
+    "в случае если": "если",
+    "в случае, если": "если",
+    "при наличии": "если есть",
+    "при отсутствии": "если нет",
+    "в настоящее время": "сейчас",
+    "на сегодняшний день": "сейчас",
+    "в данный момент": "сейчас",
+    "данный": "этот",
+    "данного": "этого",
+    "данной": "этой",
+    "вышеуказанный": "названный выше",
+    "путем": "через",
     "посредством": "через",
-    "ввиду того что": "потому что", "в связи с тем что": "потому что",
-    "производить": "делать", "реализовывать": "делать",
-    "произвести": "сделать", "осуществить": "сделать",
+    "ввиду того что": "потому что",
+    "в связи с тем что": "потому что",
+    "производить": "делать",
+    "реализовывать": "делать",
+    "произвести": "сделать",
+    "осуществить": "сделать",
     "в настоящий момент": "сейчас",
 }
 
@@ -449,8 +649,14 @@ def diagnostics(text):
         s = re.sub(r"^\s*(?:[-*+•]|\d+[.)])\s+", "", s)
         if not s:
             if para_start is not None and para_sents > 6:
-                out.append((para_start, "long_paragraph(>6s)",
-                            f"{para_sents} фраз", SUGGEST["long_paragraph(>6s)"]))
+                out.append(
+                    (
+                        para_start,
+                        "long_paragraph(>6s)",
+                        f"{para_sents} фраз",
+                        SUGGEST["long_paragraph(>6s)"],
+                    )
+                )
             para_start, para_sents = None, 0
             continue
         if para_start is None:
@@ -459,28 +665,40 @@ def diagnostics(text):
         para_sents += len(parts)
         for p in parts:
             if wc(p) > 20:
-                out.append((i, "long_sentence(>20w)",
-                            f"{wc(p)} слов: " + (p[:47] + "..." if len(p) > 50 else p),
-                            SUGGEST["long_sentence(>20w)"]))
+                out.append(
+                    (
+                        i,
+                        "long_sentence(>20w)",
+                        f"{wc(p)} слов: " + (p[:47] + "..." if len(p) > 50 else p),
+                        SUGGEST["long_sentence(>20w)"],
+                    )
+                )
         for _ in re.finditer(";", s):
             out.append((i, "semicolon", ";", SUGGEST["semicolon"]))
-        for cre, cat in ((PASSIVE_RE, "passive_reflexive"),
-                         (SHORT_PASSIVE_RE, "passive_short"),
-                         (PARTICIPLE_RE, "participle"),
-                         (GERUND_RE, "gerund"),
-                         (NOMINAL_RE, "nominalization"),
-                         (GEN_NOUN_RE, "noun_chain(3+)")):
+        for cre, cat in (
+            (PASSIVE_RE, "passive_reflexive"),
+            (SHORT_PASSIVE_RE, "passive_short"),
+            (PARTICIPLE_RE, "participle"),
+            (GERUND_RE, "gerund"),
+            (NOMINAL_RE, "nominalization"),
+            (GEN_NOUN_RE, "noun_chain(3+)"),
+        ):
             for m in cre.finditer(s):
-                if (cre is PARTICIPLE_RE
-                        and m.group(0).lower().startswith(PARTICIPLE_STOP)):
+                if cre is PARTICIPLE_RE and m.group(0).lower().startswith(PARTICIPLE_STOP):
                     continue
                 if _tech(m.group(0)):
                     continue
                 out.append((i, cat, m.group(0), SUGGEST[cat]))
         _categorised_hits(s, i, out)
     if para_start is not None and para_sents > 6:
-        out.append((para_start, "long_paragraph(>6s)",
-                    f"{para_sents} фраз", SUGGEST["long_paragraph(>6s)"]))
+        out.append(
+            (
+                para_start,
+                "long_paragraph(>6s)",
+                f"{para_sents} фраз",
+                SUGGEST["long_paragraph(>6s)"],
+            )
+        )
     out.sort(key=lambda d: (d[0], d[1]))
     return out
 
@@ -502,7 +720,6 @@ def select(rows, only):
     return [row for row in rows if (row[1] in SLOP_CATEGORIES) == want_slop]
 
 
-
 def format_sarif(name, r, text, only):
     """Форматировать результаты как SARIF 2.1.0 для интеграции с enterprise инструментами."""
     # Определить правила на основе категорий нарушений
@@ -510,47 +727,51 @@ def format_sarif(name, r, text, only):
         {
             "id": "nominalization",
             "name": "Номинализация",
-            "shortDescription": {"text": "Ненужная номинализация (например, 'реализация' вместо 'реализовать')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "shortDescription": {
+                "text": "Ненужная номинализация (например, 'реализация' вместо 'реализовать')"
+            },
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "passive_voice",
             "name": "Пассивный залог",
-            "shortDescription": {"text": "Конструкция пассивного залога (например, 'обрабатывается' вместо 'обрабатывает')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "shortDescription": {
+                "text": "Конструкция пассивного залога (например, 'обрабатывается' вместо 'обрабатывает')"
+            },
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "long_sentence",
             "name": "Длинное предложение",
             "shortDescription": {"text": "Предложение превышает 20 слов"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "clerical_phrase",
             "name": "Канцеляризм",
             "shortDescription": {"text": "Канцелярская фраза (например, 'в целях' вместо 'чтобы')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "marketing_language",
             "name": "Маркетинговый язык",
             "shortDescription": {"text": "Маркетинговые слова, не несущие технической ценности"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "ai_slop",
             "name": "AI slop",
             "shortDescription": {"text": "Типичные фразы-наполнители, генерируемые ИИ"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
         },
         {
             "id": "gerund",
             "name": "Деепричастие",
             "shortDescription": {"text": "Избыточное использование деепричастных оборотов"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md"
-        }
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+        },
     ]
-    
+
     # Построить результаты из findings
     results = []
     if text is not None:
@@ -558,41 +779,48 @@ def format_sarif(name, r, text, only):
             # Map category to rule index
             rule_id = cat.replace("(>20w)", "").replace("(>6s)", "")
             rule_index = next((i for i, r in enumerate(rules) if rule_id in r["id"]), 0)
-            
-            results.append({
-                "ruleId": rules[rule_index]["id"],
-                "ruleIndex": rule_index,
-                "level": "warning",
-                "message": {"text": f"{match} → {sug}"},
-                "locations": [{
-                    "physicalLocation": {
-                        "artifactLocation": {"uri": name},
-                        "region": {"startLine": line_num}
-                    }
-                }]
-            })
-    
+
+            results.append(
+                {
+                    "ruleId": rules[rule_index]["id"],
+                    "ruleIndex": rule_index,
+                    "level": "warning",
+                    "message": {"text": f"{match} → {sug}"},
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {"uri": name},
+                                "region": {"startLine": line_num},
+                            }
+                        }
+                    ],
+                }
+            )
+
     sarif = {
         "version": "2.1.0",
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
-        "runs": [{
-            "tool": {
-                "driver": {
-                    "name": "anti-slop-kit",
-                    "version": "1.0.0",
-                    "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
-                    "rules": rules
-                }
-            },
-            "results": results
-        }]
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "anti-slop-kit",
+                        "version": "1.0.0",
+                        "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+            }
+        ],
     }
-    
+
     return sarif
 
 
-def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
-           breakdown=False, only=None):
+def report(
+    name, r, as_json, max_score, explain=False, fmt="text", text=None, breakdown=False, only=None
+):
     count, metric, label = r["total"], r["total_per100w"], "per 100 words"
     if only == "slop":
         count, metric, label = r["slop"], r["slop_per100w"], "slop per 100 words"
@@ -603,18 +831,15 @@ def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
         if text is not None:
             findings = []
             for line_num, cat, match, sug in select(diagnostics(text), only):
-                findings.append({
-                    "line": line_num,
-                    "rule": cat,
-                    "match": match,
-                    "suggestion": sug
-                })
+                findings.append({"line": line_num, "rule": cat, "match": match, "suggestion": sug})
             output[name]["findings"] = findings
         print(json.dumps(output, ensure_ascii=False, indent=2))
     else:
-        line = (f"{os.path.basename(name):28} words={r['words']:5d} "
-                f"total={count:4d} per100w={metric:6.2f} "
-                f"maxsent={r['longest_sentence_words']:3d}")
+        line = (
+            f"{os.path.basename(name):28} words={r['words']:5d} "
+            f"total={count:4d} per100w={metric:6.2f} "
+            f"maxsent={r['longest_sentence_words']:3d}"
+        )
         if breakdown:
             line += f" slop={r['slop']:4d} cl={r['cl']:4d}"
         if only:
@@ -625,23 +850,27 @@ def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
         print(json.dumps(sarif, ensure_ascii=False, indent=2))
     elif text is not None and fmt == "github" and not as_json:
         for line, cat, match, sug in select(diagnostics(text), only):
-            print(f"::warning file={name},line={line},title={cat}::"
-                  f"{_gh_escape(match)} -- {_gh_escape(sug)}")
+            print(
+                f"::warning file={name},line={line},title={cat}::"
+                f"{_gh_escape(match)} -- {_gh_escape(sug)}"
+            )
     elif text is not None and explain and not as_json:
         for line, cat, match, sug in select(diagnostics(text), only):
             print(f"  L{line:<5} {cat:22} {match!r:40} {sug}")
     if max_score is not None and metric > max_score:
-        print(f"FAIL {name}: {metric:.2f} {label} "
-              f"is above the limit of {max_score:.2f}", file=sys.stderr)
+        print(
+            f"FAIL {name}: {metric:.2f} {label} " f"is above the limit of {max_score:.2f}",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
 
-def run(files, as_json=False, max_score=None, explain=False, fmt="text",
-        breakdown=False, only=None):
+def run(
+    files, as_json=False, max_score=None, explain=False, fmt="text", breakdown=False, only=None
+):
     if not files:
-        return report("<stdin>", lint(sys.stdin.read()), True, max_score,
-                      only=only)
+        return report("<stdin>", lint(sys.stdin.read()), True, max_score, only=only)
     expanded = []
     for f in files:
         expanded += sorted(glob.glob(f)) if any(c in f for c in "*?[") else [f]
@@ -653,8 +882,7 @@ def run(files, as_json=False, max_score=None, explain=False, fmt="text",
         except OSError as exc:
             print(f"ERROR {f}: {exc}", file=sys.stderr)
             return 2
-        failed += report(f, lint(text), as_json, max_score,
-                         explain, fmt, text, breakdown, only)
+        failed += report(f, lint(text), as_json, max_score, explain, fmt, text, breakdown, only)
     return 1 if failed else 0
 
 
@@ -726,124 +954,142 @@ if __name__ == "__main__":
 
 # === АНАЛИЗ СТРУКТУРЫ MARKDOWN ===
 
+
 class MarkdownStructureAnalyzer:
     def __init__(self):
         self.violations = []
-    
+
     def analyze(self, lines):
         self.check_heading_hierarchy(lines)
         self.check_section_lengths(lines)
         self.check_code_blocks(lines)
         self.check_list_abuse(lines)
         return self.violations
-    
+
     def check_heading_hierarchy(self, lines):
         prev_level = 0
         for i, line in enumerate(lines, 1):
-            if line.startswith('#'):
+            if line.startswith("#"):
                 level = len(line.split()[0])
                 if prev_level > 0 and level > prev_level + 1:
-                    self.violations.append({
-                        'rule': 'md_heading_skip',
-                        'desc': f'Заголовок прыгает с H{prev_level} на H{level}',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "md_heading_skip",
+                            "desc": f"Заголовок прыгает с H{prev_level} на H{level}",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
                 prev_level = level
-    
+
     def check_section_lengths(self, lines):
         section_start = 0
         section_heading = None
         for i, line in enumerate(lines, 1):
-            if line.startswith('#'):
+            if line.startswith("#"):
                 if section_heading and section_start > 0:
                     length = i - section_start - 1
                     if length > 30:
-                        self.violations.append({
-                            'rule': 'md_section_too_long',
-                            'desc': f'Раздел содержит {length} строк (макс 30)',
-                            'line': section_start,
-                            'text': section_heading.strip()[:60]
-                        })
+                        self.violations.append(
+                            {
+                                "rule": "md_section_too_long",
+                                "desc": f"Раздел содержит {length} строк (макс 30)",
+                                "line": section_start,
+                                "text": section_heading.strip()[:60],
+                            }
+                        )
                     elif length < 2 and length > 0:
-                        self.violations.append({
-                            'rule': 'md_section_too_short',
-                            'desc': f'Раздел содержит только {length} строку(и)',
-                            'line': section_start,
-                            'text': section_heading.strip()[:60]
-                        })
+                        self.violations.append(
+                            {
+                                "rule": "md_section_too_short",
+                                "desc": f"Раздел содержит только {length} строку(и)",
+                                "line": section_start,
+                                "text": section_heading.strip()[:60],
+                            }
+                        )
                 section_start = i
                 section_heading = line
         if section_heading and section_start > 0:
             length = len(lines) - section_start
             if length > 30:
-                self.violations.append({
-                    'rule': 'md_section_too_long',
-                    'desc': f'Последний раздел содержит {length} строк (макс 30)',
-                    'line': section_start,
-                    'text': section_heading.strip()[:60]
-                })
-    
+                self.violations.append(
+                    {
+                        "rule": "md_section_too_long",
+                        "desc": f"Последний раздел содержит {length} строк (макс 30)",
+                        "line": section_start,
+                        "text": section_heading.strip()[:60],
+                    }
+                )
+
     def check_code_blocks(self, lines):
         in_code_block = False
         for i, line in enumerate(lines, 1):
-            if line.strip().startswith('`' + '`' + '`'):
+            if line.strip().startswith("`" + "`" + "`"):
                 if not in_code_block:
                     in_code_block = True
                     fence = line.strip()
-                    if len(fence) == 3 or fence.endswith(' '):
-                        self.violations.append({
-                            'rule': 'md_code_no_lang',
-                            'desc': 'Блок кода без указания языка',
-                            'line': i,
-                            'text': line.strip()
-                        })
+                    if len(fence) == 3 or fence.endswith(" "):
+                        self.violations.append(
+                            {
+                                "rule": "md_code_no_lang",
+                                "desc": "Блок кода без указания языка",
+                                "line": i,
+                                "text": line.strip(),
+                            }
+                        )
                 else:
                     in_code_block = False
-    
+
     def check_list_abuse(self, lines):
         list_count = 0
         list_start = 0
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
-            if stripped.startswith('-') or stripped.startswith('*') or stripped.startswith('+'):
+            if stripped.startswith("-") or stripped.startswith("*") or stripped.startswith("+"):
                 if list_count == 0:
                     list_start = i
                 list_count += 1
             else:
                 if list_count > 5:
-                    self.violations.append({
-                        'rule': 'md_list_abuse',
-                        'desc': f'Длинный список из {list_count} элементов',
-                        'line': list_start,
-                        'text': 'Список начинается здесь'
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "md_list_abuse",
+                            "desc": f"Длинный список из {list_count} элементов",
+                            "line": list_start,
+                            "text": "Список начинается здесь",
+                        }
+                    )
                 list_count = 0
         if list_count > 5:
-            self.violations.append({
-                'rule': 'md_list_abuse',
-                'desc': f'Длинный список из {list_count} элементов в конце',
-                'line': list_start,
-                'text': 'Список начинается здесь'
-            })
+            self.violations.append(
+                {
+                    "rule": "md_list_abuse",
+                    "desc": f"Длинный список из {list_count} элементов в конце",
+                    "line": list_start,
+                    "text": "Список начинается здесь",
+                }
+            )
 
 
 def check_markdown_structure(lines):
     analyzer = MarkdownStructureAnalyzer()
     return analyzer.analyze(lines)
+
+
 # === АНАЛИЗ КОММЕНТАРИЕВ В КОДЕ ===
+
 
 class CodeCommentAnalyzer:
     def __init__(self):
         self.violations = []
-    
+
     def analyze(self, lines):
         self.check_comment_density(lines)
         self.check_obvious_comments(lines)
         self.check_todo_in_comments(lines)
         self.check_what_vs_why(lines)
         return self.violations
-    
+
     def check_comment_density(self, lines):
         code_lines = 0
         comment_lines = 0
@@ -851,83 +1097,99 @@ class CodeCommentAnalyzer:
             stripped = line.strip()
             if not stripped:
                 continue
-            if stripped.startswith('#'):
+            if stripped.startswith("#"):
                 comment_lines += 1
-            elif stripped.startswith('//') or stripped.startswith('/*'):
+            elif stripped.startswith("//") or stripped.startswith("/*"):
                 comment_lines += 1
             else:
                 code_lines += 1
-        
+
         if code_lines == 0:
             return
-        
+
         ratio = comment_lines / code_lines
         if ratio < 0.05 and code_lines > 20:
-            self.violations.append({
-                'rule': 'code_low_comment_ratio',
-                'desc': f'Очень низкое соотношение комментариев ({ratio:.1%})',
-                'line': 0,
-                'text': f'{comment_lines} комментариев, {code_lines} кода'
-            })
+            self.violations.append(
+                {
+                    "rule": "code_low_comment_ratio",
+                    "desc": f"Очень низкое соотношение комментариев ({ratio:.1%})",
+                    "line": 0,
+                    "text": f"{comment_lines} комментариев, {code_lines} кода",
+                }
+            )
         if ratio > 0.80 and comment_lines > 10:
-            self.violations.append({
-                'rule': 'code_high_comment_ratio',
-                'desc': f'Очень высокое соотношение комментариев ({ratio:.1%})',
-                'line': 0,
-                'text': f'{comment_lines} комментариев, {code_lines} кода'
-            })
-    
+            self.violations.append(
+                {
+                    "rule": "code_high_comment_ratio",
+                    "desc": f"Очень высокое соотношение комментариев ({ratio:.1%})",
+                    "line": 0,
+                    "text": f"{comment_lines} комментариев, {code_lines} кода",
+                }
+            )
+
     def check_obvious_comments(self, lines):
         obvious_patterns = [
-            (r'#\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$', 'очевидно: инкремент'),
-            (r'#\s*вернуть\s*(значение\w*|результат\w*)\s*$', 'очевидно: вернуть'),
-            (r'//\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$', 'очевидно: инкремент'),
-            (r'//\s*вернуть\s*(значение\w*|результат\w*)\s*$', 'очевидно: вернуть'),
+            (
+                r"#\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
+                "очевидно: инкремент",
+            ),
+            (r"#\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
+            (
+                r"//\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
+                "очевидно: инкремент",
+            ),
+            (r"//\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
         ]
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
             for pattern, desc in obvious_patterns:
                 if re.search(pattern, stripped, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_obvious_comment',
-                        'desc': desc,
-                        'line': i,
-                        'text': stripped[:60]
-                    })
-    
+                    self.violations.append(
+                        {
+                            "rule": "code_obvious_comment",
+                            "desc": desc,
+                            "line": i,
+                            "text": stripped[:60],
+                        }
+                    )
+
     def check_todo_in_comments(self, lines):
         todo_patterns = [
-            r'#\s*TODO\b',
-            r'#\s*FIXME\b',
-            r'//\s*TODO\b',
-            r'//\s*FIXME\b',
+            r"#\s*TODO\b",
+            r"#\s*FIXME\b",
+            r"//\s*TODO\b",
+            r"//\s*FIXME\b",
         ]
         for i, line in enumerate(lines, 1):
             for pattern in todo_patterns:
                 if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_todo_comment',
-                        'desc': 'TODO в комментарии (отслеживайте в issues)',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
-    
+                    self.violations.append(
+                        {
+                            "rule": "code_todo_comment",
+                            "desc": "TODO в комментарии (отслеживайте в issues)",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
+
     def check_what_vs_why(self, lines):
         what_patterns = [
-            r'#\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)',
-            r'#\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)',
-            r'//\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)',
-            r'//\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)',
+            r"#\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
+            r"#\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
+            r"//\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
+            r"//\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
         ]
         for i, line in enumerate(lines, 1):
             for pattern in what_patterns:
                 if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_what_not_why',
-                        'desc': 'Комментарий объясняет ЧТО, а не ПОЧЕМУ',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "code_what_not_why",
+                            "desc": "Комментарий объясняет ЧТО, а не ПОЧЕМУ",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
 
 
 def check_code_comments(lines):

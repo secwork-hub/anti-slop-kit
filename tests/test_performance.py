@@ -215,6 +215,7 @@ class TestParallelLintFiles(unittest.TestCase):
 
     def test_parallel_lint_empty_list(self):
         """Test parallel linting with empty file list."""
+
         def dummy_lint(path):
             return {"path": path, "result": "ok"}
 
@@ -341,5 +342,5 @@ class TestGlobalMetrics(unittest.TestCase):
         self.assertIn("global_counter", report)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

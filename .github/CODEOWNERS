@@ -25,5 +25,3 @@
 
 # Build configuration
 /pyproject.toml @ameobius-ai
-/setup.py @ameobius-ai
-/setup.cfg @ameobius-ai

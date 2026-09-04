@@ -18,7 +18,7 @@ class TestPerformance(unittest.TestCase):
 
         start = time.time()
         # Simulate linting operation
-        _ = [line.strip() for line in content.split('\n')]
+        _ = [line.strip() for line in content.split("\n")]
         elapsed = time.time() - start
 
         # Should complete in <10ms for small file
@@ -29,7 +29,7 @@ class TestPerformance(unittest.TestCase):
         content = "def test_function():\n    pass\n" * 100
 
         start = time.time()
-        _ = [line.strip() for line in content.split('\n')]
+        _ = [line.strip() for line in content.split("\n")]
         elapsed = time.time() - start
 
         # Should complete in <100ms for medium file
@@ -39,9 +39,7 @@ class TestPerformance(unittest.TestCase):
         """Benchmark JSON parsing."""
         import json
 
-        test_data = {
-            "findings": [{"type": "test", "line": i} for i in range(100)]
-        }
+        test_data = {"findings": [{"type": "test", "line": i} for i in range(100)]}
         json_str = json.dumps(test_data)
 
         start = time.time()
@@ -54,6 +52,7 @@ class TestPerformance(unittest.TestCase):
     def test_baseline_performance(self):
         """Baseline performance test (the pytest-benchmark fixture variant
         collapsed to a direct call: the gate runs unittest)."""
+
         def operation():
             return sum(range(1000))
 
@@ -61,5 +60,5 @@ class TestPerformance(unittest.TestCase):
         self.assertEqual(result, 499500)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

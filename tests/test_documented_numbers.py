@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Every number a document states about this repository, checked against code.
 
 A document that states a number is making a claim, and claims rot. "112 tests"
@@ -79,15 +78,18 @@ def measure(sample):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     proc = subprocess.run(
         [sys.executable, str(ROOT / linter_for(sample)), "--breakdown", str(path)],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
     out = proc.stdout.decode("utf-8", "replace")
     numbers = {}
     for field in FIELDS:
         found = re.search(re.escape(field) + r"=\s*([0-9]+(?:\.[0-9]+)?)", out)
         if not found:
             raise AssertionError(
-                "cannot read %s from the linter output for %s: %r"
-                % (field, sample, out))
+                "cannot read %s from the linter output for %s: %r" % (field, sample, out)
+            )
         numbers[field] = found.group(1)
     return numbers
 
@@ -108,7 +110,8 @@ class TestCounts(unittest.TestCase):
                     found,
                     "%s:%d states a test count (%r). Say 'the unittest suite' "
                     "instead: the number goes stale on the next merge."
-                    % (name, number, found.group(0) if found else ""))
+                    % (name, number, found.group(0) if found else ""),
+                )
 
 
 class SampleScores(unittest.TestCase):
@@ -124,19 +127,24 @@ class SampleScores(unittest.TestCase):
                 sample, claimed, claimed_longest = row.groups()
                 actual = measure(sample)
                 self.assertAlmostEqual(
-                    float(claimed), float(actual["per100w"]), places=2,
+                    float(claimed),
+                    float(actual["per100w"]),
+                    places=2,
                     msg="%s:%d says %s scores %s; the linter says %s"
-                        % (name, number, sample, claimed, actual["per100w"]))
+                    % (name, number, sample, claimed, actual["per100w"]),
+                )
                 self.assertEqual(
-                    claimed_longest, actual["maxsent"],
+                    claimed_longest,
+                    actual["maxsent"],
                     "%s:%d says %s has a %s-word longest sentence; the linter "
-                    "says %s" % (name, number, sample, claimed_longest,
-                                 actual["maxsent"]))
+                    "says %s" % (name, number, sample, claimed_longest, actual["maxsent"]),
+                )
                 checked += 1
         self.assertGreaterEqual(
-            checked, 4,
-            "found %d score rows to check; the regex has stopped matching the "
-            "tables" % checked)
+            checked,
+            4,
+            "found %d score rows to check; the regex has stopped matching the " "tables" % checked,
+        )
 
 
 class GalleryScores(unittest.TestCase):
@@ -157,27 +165,30 @@ class GalleryScores(unittest.TestCase):
     def test_the_gallery_is_found(self):
         """An empty glob would make the checks below vacuous."""
         self.assertGreaterEqual(
-            len(self.notes), 5,
-            "found %d notes files under examples/" % len(self.notes))
+            len(self.notes), 5, "found %d notes files under examples/" % len(self.notes)
+        )
 
     def test_every_pair_states_two_rows(self):
         """A pair with one row is a table someone edited halfway."""
         for path in self.notes:
-            rows = [GALLERY_ROW.match(line.strip())
-                    for line in path.read_text(encoding="utf-8").splitlines()]
+            rows = [
+                GALLERY_ROW.match(line.strip())
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
             names = [row.group(1) for row in rows if row]
             self.assertEqual(
-                len(names), 2,
+                len(names),
+                2,
                 "%s states %d score rows, expected before and after: %r"
-                % (path.relative_to(ROOT), len(names), names))
+                % (path.relative_to(ROOT), len(names), names),
+            )
 
     def test_gallery_tables_match_the_linters(self):
         checked = 0
         for path in self.notes:
             pair = path.parent.name
             rel = path.relative_to(ROOT)
-            for number, line in enumerate(
-                    path.read_text(encoding="utf-8").splitlines(), 1):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 row = GALLERY_ROW.match(line.strip())
                 if not row:
                     continue
@@ -187,21 +198,25 @@ class GalleryScores(unittest.TestCase):
                 for field in FIELDS:
                     if field == "per100w":
                         self.assertAlmostEqual(
-                            float(claimed[field]), float(actual[field]), places=2,
+                            float(claimed[field]),
+                            float(actual[field]),
+                            places=2,
                             msg="%s:%d says %s scores %s per 100 words; the "
-                                "linter says %s" % (rel, number, sample,
-                                                    claimed[field], actual[field]))
+                            "linter says %s" % (rel, number, sample, claimed[field], actual[field]),
+                        )
                     else:
                         self.assertEqual(
-                            claimed[field], actual[field],
+                            claimed[field],
+                            actual[field],
                             "%s:%d says %s has %s=%s; the linter says %s"
-                            % (rel, number, sample, field, claimed[field],
-                               actual[field]))
+                            % (rel, number, sample, field, claimed[field], actual[field]),
+                        )
                 checked += 1
         self.assertGreaterEqual(
-            checked, 10,
-            "checked %d gallery rows; the regex has stopped matching the "
-            "tables" % checked)
+            checked,
+            10,
+            "checked %d gallery rows; the regex has stopped matching the " "tables" % checked,
+        )
 
     def test_every_after_file_has_no_slop_left(self):
         """The gallery's central claim, checked against the linter directly.
@@ -219,8 +234,8 @@ class GalleryScores(unittest.TestCase):
                 after = matches[0]
             sample = str(after.relative_to(ROOT))
             self.assertEqual(
-                measure(sample)["slop"], "0",
-                "%s still carries slop findings" % sample)
+                measure(sample)["slop"], "0", "%s still carries slop findings" % sample
+            )
 
 
 class EvalGrid(unittest.TestCase):
@@ -236,24 +251,29 @@ class EvalGrid(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = (ROOT / EVALS_README).read_text(encoding="utf-8")
-        cls.conditions = [CONDITION_ROW.match(line.strip()).group(1)
-                          for line in cls.text.splitlines()
-                          if CONDITION_ROW.match(line.strip())]
+        cls.conditions = [
+            CONDITION_ROW.match(line.strip()).group(1)
+            for line in cls.text.splitlines()
+            if CONDITION_ROW.match(line.strip())
+        ]
 
     def tasks(self, lang):
         return sorted((ROOT / "evals" / "tasks").glob("%s-*.md" % lang))
 
     def test_the_conditions_table_is_read(self):
-        self.assertEqual(sorted(set(self.conditions)),
-                         ["banlist", "bare", "plain", "skill"],
-                         "read conditions %r from %s" % (self.conditions,
-                                                         EVALS_README))
+        self.assertEqual(
+            sorted(set(self.conditions)),
+            ["banlist", "bare", "plain", "skill"],
+            "read conditions %r from %s" % (self.conditions, EVALS_README),
+        )
 
     def test_both_languages_have_the_same_number_of_tasks(self):
         """A lopsided grid makes the per-language means incomparable."""
-        self.assertEqual(len(self.tasks("en")), len(self.tasks("ru")),
-                         "en has %d tasks, ru has %d"
-                         % (len(self.tasks("en")), len(self.tasks("ru"))))
+        self.assertEqual(
+            len(self.tasks("en")),
+            len(self.tasks("ru")),
+            "en has %d tasks, ru has %d" % (len(self.tasks("en")), len(self.tasks("ru"))),
+        )
         self.assertGreater(len(self.tasks("en")), 0, "no task files found")
 
     def test_the_stated_cell_count_matches_the_task_files(self):
@@ -262,15 +282,17 @@ class EvalGrid(unittest.TestCase):
         self.assertTrue(fractions, "%s states no cell counts" % EVALS_README)
         for done, total in fractions:
             self.assertEqual(
-                int(total), expected,
+                int(total),
+                expected,
                 "%s says the grid holds %s cells; %d task files times %d "
-                "conditions is %d" % (EVALS_README, total,
-                                      len(self.tasks("en")),
-                                      len(set(self.conditions)), expected))
+                "conditions is %d"
+                % (EVALS_README, total, len(self.tasks("en")), len(set(self.conditions)), expected),
+            )
             self.assertLessEqual(
-                int(done), int(total),
-                "%s reports %s of %s cells generated"
-                % (EVALS_README, done, total))
+                int(done),
+                int(total),
+                "%s reports %s of %s cells generated" % (EVALS_README, done, total),
+            )
 
 
 if __name__ == "__main__":

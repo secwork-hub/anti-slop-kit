@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 fr-ste-lint - anti-slop linter for French technical prose.
 
@@ -18,95 +17,137 @@ Exit codes:
     1 - at least one file is above the threshold
     2 - bad arguments or unreadable file
 """
-import re, sys, json, glob, os
+
+import glob
+import json
+import re
+import sys
 
 # French-specific slop patterns
 BANNED = [
-    "basiquement", "fondamentalement", "essentiellement",
-    "pratiquement", "littéralement", "actuellement",
-    "simplement", "évidemment", "clairement", "manifestement",
-    "définitivement", "absolument", "totalement", "complètement",
-    "très important", "très bon", "très mauvais", "très grand",
-    "très petit", "très facile", "très difficile", "très simple",
-    "en termes de", "par rapport à", "en ce qui concerne",
-    "il convient de noter", "il est important de noter",
-    "il vaut la peine de mentionner", "sans aucun doute",
+    "basiquement",
+    "fondamentalement",
+    "essentiellement",
+    "pratiquement",
+    "littéralement",
+    "actuellement",
+    "simplement",
+    "évidemment",
+    "clairement",
+    "manifestement",
+    "définitivement",
+    "absolument",
+    "totalement",
+    "complètement",
+    "très important",
+    "très bon",
+    "très mauvais",
+    "très grand",
+    "très petit",
+    "très facile",
+    "très difficile",
+    "très simple",
+    "en termes de",
+    "par rapport à",
+    "en ce qui concerne",
+    "il convient de noter",
+    "il est important de noter",
+    "il vaut la peine de mentionner",
+    "sans aucun doute",
 ]
 
 MARKETING = [
-    "révolutionnaire", "innovant", "innovante", "disruptif", "disruptive",
-    "transformateur", "transformatrice", "puissant", "puissante",
-    "robuste", "évolutif", "évolutive", "flexible",
-    "intuitif", "intuitive", "fluide", "de pointe",
-    "dernière génération", "état de l'art", "avant-gardiste",
+    "révolutionnaire",
+    "innovant",
+    "innovante",
+    "disruptif",
+    "disruptive",
+    "transformateur",
+    "transformatrice",
+    "puissant",
+    "puissante",
+    "robuste",
+    "évolutif",
+    "évolutive",
+    "flexible",
+    "intuitif",
+    "intuitive",
+    "fluide",
+    "de pointe",
+    "dernière génération",
+    "état de l'art",
+    "avant-gardiste",
 ]
 
 FILLER = [
-    "en fait", "en réalité", "bien sûr", "évidemment",
-    "clairement", "fondamentalement", "essentiellement",
-    "la vérité est que", "le fait est que", "à mon avis",
-    "je pense que", "je crois que", "de mon point de vue",
+    "en fait",
+    "en réalité",
+    "bien sûr",
+    "évidemment",
+    "clairement",
+    "fondamentalement",
+    "essentiellement",
+    "la vérité est que",
+    "le fait est que",
+    "à mon avis",
+    "je pense que",
+    "je crois que",
+    "de mon point de vue",
 ]
 
 # Compile patterns
-BANNED_RE = re.compile(r'\b(' + '|'.join(re.escape(w) for w in BANNED) + r')\b', re.IGNORECASE)
-MARKETING_RE = re.compile(r'\b(' + '|'.join(re.escape(w) for w in MARKETING) + r')\b', re.IGNORECASE)
-FILLER_RE = re.compile(r'\b(' + '|'.join(re.escape(w) for w in FILLER) + r')\b', re.IGNORECASE)
+BANNED_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in BANNED) + r")\b", re.IGNORECASE)
+MARKETING_RE = re.compile(
+    r"\b(" + "|".join(re.escape(w) for w in MARKETING) + r")\b", re.IGNORECASE
+)
+FILLER_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in FILLER) + r")\b", re.IGNORECASE)
+
 
 def count_words(text):
     """Count words in French text."""
-    words = re.findall(r'\w+', text, re.UNICODE)
+    words = re.findall(r"\w+", text, re.UNICODE)
     return len(words)
+
 
 def find_violations(text):
     """Find all violations in text."""
     violations = []
-    
+
     # Check banned words
     for match in BANNED_RE.finditer(text):
-        violations.append({
-            'type': 'banned',
-            'word': match.group(0),
-            'position': match.start()
-        })
-    
+        violations.append({"type": "banned", "word": match.group(0), "position": match.start()})
+
     # Check marketing words
     for match in MARKETING_RE.finditer(text):
-        violations.append({
-            'type': 'marketing',
-            'word': match.group(0),
-            'position': match.start()
-        })
-    
+        violations.append({"type": "marketing", "word": match.group(0), "position": match.start()})
+
     # Check filler words
     for match in FILLER_RE.finditer(text):
-        violations.append({
-            'type': 'filler',
-            'word': match.group(0),
-            'position': match.start()
-        })
-    
+        violations.append({"type": "filler", "word": match.group(0), "position": match.start()})
+
     return violations
+
 
 def lint_file(path):
     """Lint a single file."""
-    with open(path, 'r', encoding='utf-8') as f:
+    with open(path, encoding="utf-8") as f:
         text = f.read()
-    
+
     word_count = count_words(text)
     violations = find_violations(text)
-    
+
     score = (len(violations) / word_count * 100) if word_count > 0 else 0
-    
+
     return {
-        'path': str(path),
-        'words': word_count,
-        'violations': len(violations),
-        'total': len(violations),
-        'score': round(score, 2),
-        'total_per100w': round(score, 2),
-        'findings': violations
+        "path": str(path),
+        "words": word_count,
+        "violations": len(violations),
+        "total": len(violations),
+        "score": round(score, 2),
+        "total_per100w": round(score, 2),
+        "findings": violations,
     }
+
 
 def main(argv=None):
     """Main entry point."""
@@ -116,37 +157,37 @@ def main(argv=None):
     max_score = None
     json_output = False
     explain = False
-    
+
     i = 0
     while i < len(argv):
         arg = argv[i]
-        if arg == '--max':
+        if arg == "--max":
             i += 1
             if i >= len(argv):
-                print('Error: --max needs a number', file=sys.stderr)
+                print("Error: --max needs a number", file=sys.stderr)
                 sys.exit(2)
             try:
                 max_score = float(argv[i])
             except ValueError:
-                print('Error: --max needs a number', file=sys.stderr)
+                print("Error: --max needs a number", file=sys.stderr)
                 sys.exit(2)
-        elif arg.startswith('--max='):
+        elif arg.startswith("--max="):
             try:
-                max_score = float(arg.split('=', 1)[1])
+                max_score = float(arg.split("=", 1)[1])
             except ValueError:
-                print('Error: --max needs a number', file=sys.stderr)
+                print("Error: --max needs a number", file=sys.stderr)
                 sys.exit(2)
-        elif arg == '--json':
+        elif arg == "--json":
             json_output = True
-        elif arg == '--explain':
+        elif arg == "--explain":
             explain = True
-        elif arg.startswith('--'):
-            print('Error: unknown option %s' % arg, file=sys.stderr)
+        elif arg.startswith("--"):
+            print("Error: unknown option %s" % arg, file=sys.stderr)
             sys.exit(2)
         else:
             files.extend(glob.glob(arg))
         i += 1
-    
+
     if not files:
         # The usage line promises `cat draft.md | ...`; en reads stdin too.
         # Report the pipe as one synthetic file keyed "<stdin>" (#269).
@@ -154,40 +195,47 @@ def main(argv=None):
         wc = count_words(text)
         vs = find_violations(text)
         sc = round(len(vs) / wc * 100, 2) if wc > 0 else 0
-        result = {'path': '<stdin>', 'words': wc, 'violations': len(vs),
-                  'total': len(vs), 'score': sc, 'total_per100w': sc,
-                  'findings': vs}
-        print(json.dumps({result['path']: result}, indent=2, ensure_ascii=False))
-        if max_score is not None and result['score'] > max_score:
+        result = {
+            "path": "<stdin>",
+            "words": wc,
+            "violations": len(vs),
+            "total": len(vs),
+            "score": sc,
+            "total_per100w": sc,
+            "findings": vs,
+        }
+        print(json.dumps({result["path"]: result}, indent=2, ensure_ascii=False))
+        if max_score is not None and result["score"] > max_score:
             sys.exit(1)
         sys.exit(0)
-    
+
     results = []
     for f in files:
         try:
             result = lint_file(f)
             results.append(result)
         except Exception as e:
-            print(f'Error processing {f}: {e}', file=sys.stderr)
+            print(f"Error processing {f}: {e}", file=sys.stderr)
             sys.exit(2)
-    
+
     if json_output:
-        output = {r['path']: r for r in results}
+        output = {r["path"]: r for r in results}
         print(json.dumps(output, indent=2, ensure_ascii=False))
     else:
         for r in results:
             print(f"{r['path']}: {r['violations']} violations, score {r['score']}")
             if explain:
-                for v in r['findings']:
+                for v in r["findings"]:
                     print(f"  - {v['type']}: {v['word']}")
-    
+
     # Check max score
     if max_score is not None:
         for r in results:
-            if r['score'] > max_score:
+            if r["score"] > max_score:
                 sys.exit(1)
-    
+
     sys.exit(0)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

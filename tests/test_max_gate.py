@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Gate tests for --max in all five linters (issues #241, #246, #250).
 
 de/fr accepted --max but never parsed its value, so the threshold never
@@ -8,6 +7,7 @@ ValueError on a non-numeric value (#246). es had no --max parsing and no
 main(argv) at all (#250). These tests are unittest-style, so the standard
 gate (scripts/check.sh) actually runs them.
 """
+
 import contextlib
 import importlib.util
 import io

@@ -1,5 +1,15 @@
 [run]
-source = tools
+# en/, ru/, de/, es/, fr/ hold the five standalone linters (AGENTS.md rule 2:
+# they stay self-contained); tests load them via importlib, so they are
+# measurable in-process. evals/ joins tools/ for the same reason.
+source =
+    tools
+    evals
+    en
+    ru
+    de
+    es
+    fr
 branch = True
 omit = 
     */tests/*

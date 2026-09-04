@@ -3,7 +3,7 @@
 # Development dependencies
 pytest>=7.0.0
 pytest-cov>=4.0.0
-mypy>=1.0.0
+mypy>=1.0.0,<2.0.0  # mypy 2.x rejects python_version 3.9; runtime supports 3.9
 black>=23.0.0
 ruff>=0.1.0
 pre-commit>=3.0.0

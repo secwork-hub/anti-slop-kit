@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Unit tests for the kit's core helpers: tools/aslint/common.py.
 
 Replaces the original scaffolding, whose TODOs referenced an
 `anti_slop_kit` package that never existed in this repo (#247). These
 tests pin the real behavior the wrapper tools rely on.
 """
+
 import contextlib
 import importlib.util
 import io
@@ -73,9 +73,7 @@ class TestFidelityTokens(unittest.TestCase):
         self.assertEqual(tokens["numbers"], ["1", "3"])
 
     def test_empty_text(self):
-        self.assertEqual(
-            common.fidelity_tokens(""),
-            {"numbers": [], "identifiers": [], "urls": []})
+        self.assertEqual(common.fidelity_tokens(""), {"numbers": [], "identifiers": [], "urls": []})
 
 
 class TestLostTokens(unittest.TestCase):
@@ -84,13 +82,14 @@ class TestLostTokens(unittest.TestCase):
     def test_nothing_lost(self):
         lost = common.lost_tokens(
             "Version 2.0 at https://example.com uses config_key.",
-            "2.0 config_key https://example.com all present.")
+            "2.0 config_key https://example.com all present.",
+        )
         self.assertEqual(lost, {"numbers": [], "identifiers": [], "urls": []})
 
     def test_reports_each_missing_group(self):
         lost = common.lost_tokens(
-            "Version 2.0 uses config_key at https://example.com.",
-            "No tokens survive.")
+            "Version 2.0 uses config_key at https://example.com.", "No tokens survive."
+        )
         self.assertEqual(lost["numbers"], ["2.0"])
         self.assertEqual(lost["identifiers"], ["config_key"])
         self.assertEqual(lost["urls"], ["https://example.com"])
@@ -132,8 +131,16 @@ class TestLintResultContract(unittest.TestCase):
     """The wrappers key on these lint() fields; renaming one breaks tools."""
 
     CONTRACT_KEYS = {
-        "words", "sentences", "violations", "per100w", "total",
-        "total_per100w", "slop", "cl", "slop_per100w", "cl_per100w",
+        "words",
+        "sentences",
+        "violations",
+        "per100w",
+        "total",
+        "total_per100w",
+        "slop",
+        "cl",
+        "slop_per100w",
+        "cl_per100w",
         "longest_sentence_words",
     }
 
@@ -144,8 +151,7 @@ class TestLintResultContract(unittest.TestCase):
     def test_violations_is_a_dict_of_counts(self):
         result = en.lint("The parser reads the file.")
         self.assertIsInstance(result["violations"], dict)
-        self.assertTrue(
-            all(isinstance(v, int) for v in result["violations"].values()))
+        self.assertTrue(all(isinstance(v, int) for v in result["violations"].values()))
 
     def test_clean_text_scores_zero(self):
         result = en.lint("The parser reads the file. It writes a report.")

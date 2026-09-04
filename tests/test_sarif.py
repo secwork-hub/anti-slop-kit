@@ -25,7 +25,7 @@ class TestSARIFOutput(unittest.TestCase):
     """Test SARIF 2.1.0 output format."""
 
     def setUp(self):
-        self.sample_text = '''# Test Document
+        self.sample_text = """# Test Document
 
 This document utilizes seamless solutions to facilitate robust outcomes.
 We leverage cutting-edge technologies to empower users and harness innovation.
@@ -33,7 +33,7 @@ We leverage cutting-edge technologies to empower users and harness innovation.
 The vast majority of stakeholders have noted that it is important
 to delve into the myriad possibilities that exist in today's
 fast-paced world.
-'''
+"""
         self.filename = "test.md"
 
     def test_sarif_is_valid_json(self):
@@ -171,6 +171,7 @@ fast-paced world.
         results = sarif["runs"][0]["results"]
         self.assertEqual(len(results), 0)
 
+
 class TestSARIFCommandLine(unittest.TestCase):
     """--format sarif must reach report() through the CLI parser."""
 
@@ -202,5 +203,5 @@ class TestSARIFCommandLine(unittest.TestCase):
         self.assertIn("ERROR", err)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

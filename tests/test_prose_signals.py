@@ -9,8 +9,11 @@ import unittest
 
 from tools.aslint import lint_tool
 from tools.aslint.prose_signals import (
-    _sentences, burstiness, prose_signals, staccato_punchlines,
-    starter_repetition)
+    _sentences,
+    burstiness,
+    prose_signals,
+    starter_repetition,
+)
 
 # uniform ~8-word sentences, repeated heads: the LLM tell
 SLOPPY = (
@@ -48,9 +51,7 @@ This system is a robust guide for writers.
 ```
 """
 
-INDENTED_CODE = "\n".join(
-    f"    This system is a robust option for team {i}." for i in range(6)
-)
+INDENTED_CODE = "\n".join(f"    This system is a robust option for team {i}." for i in range(6))
 
 # negative-parallelism staccato stack, the tell that survives rewrites
 STACCATO = (
@@ -65,9 +66,11 @@ SHORT_BUT_VARIED = (
     "Then read the report about the failed deploy in production."
 )
 
-HTML_COMMENT = "<!--\n" + "\n".join(
-    f"This system is a robust option for team {i}." for i in range(6)
-) + "\n-->"
+HTML_COMMENT = (
+    "<!--\n"
+    + "\n".join(f"This system is a robust option for team {i}." for i in range(6))
+    + "\n-->"
+)
 
 UNCLOSED_HTML_COMMENT = "<!--\n" + "\n".join(
     f"This system is a robust option for team {i}." for i in range(6)
@@ -106,6 +109,7 @@ class ProseSignalsTest(unittest.TestCase):
 
     def test_staccato_advisory_never_touches_totals(self):
         from tools.aslint.common import lint_text
+
         _, raw = lint_text(STACCATO)
         wrapped = lint_tool.lint_text_tool(STACCATO)["result"]
         self.assertTrue(wrapped["prose_signals"]["staccato_punchlines"])
@@ -136,13 +140,13 @@ class ProseSignalsTest(unittest.TestCase):
         # each category alone yields >= MIN_SENTENCES if its filter breaks,
         # so no path can be masked by another (assert on _sentences directly)
         for prefix in ("# ", "- ", "1. ", "> "):
-            md = "\n".join(f"{prefix}This system is a robust option for team {i}."
-                           for i in range(6))
+            md = "\n".join(
+                f"{prefix}This system is a robust option for team {i}." for i in range(6)
+            )
             self.assertEqual(_sentences(md), [])
         # blank line between spans: otherwise paragraph-join merges them
         # into one sentence and a broken filter stays hidden
-        inline = "\n\n".join(f"`This system is a robust option for team {i}.`"
-                             for i in range(6))
+        inline = "\n\n".join(f"`This system is a robust option for team {i}.`" for i in range(6))
         self.assertEqual(_sentences(inline), [])
         # ponytail: closed-fence leakage is unobservable while INLINE_CODE_RE
         # lives (it swallows the whole ```-to-``` span as one inline match);
@@ -167,8 +171,7 @@ class ProseSignalsTest(unittest.TestCase):
         self.assertIn("repeated_sentence_heads", sig["advisories"])
 
     def test_cyrillic_routed_and_signals_present(self):
-        ru = "\n".join("Система является надёжным решением для команды."
-                       for _ in range(6))
+        ru = "\n".join("Система является надёжным решением для команды." for _ in range(6))
         out = lint_tool.lint_text_tool(ru)
         self.assertEqual(out["lang"], "ru")
         self.assertIn("prose_signals", out["result"])
@@ -176,15 +179,14 @@ class ProseSignalsTest(unittest.TestCase):
     def test_advisory_never_touches_totals(self):
         # advisory fires on SLOPPY but totals match the raw linter run
         from tools.aslint.common import lint_text
+
         _, raw = lint_text(SLOPPY)
         wrapped = lint_tool.lint_text_tool(SLOPPY)["result"]
         self.assertIn("uniform_rhythm", wrapped["prose_signals"]["advisories"])
         self.assertEqual(wrapped["total"], raw["total"])
         self.assertEqual(wrapped["slop"], raw["slop"])
-        self.assertEqual(wrapped["total_per100w"],
-                         round(raw["total"] / wrapped["words"] * 100, 2))
-        self.assertEqual(wrapped["slop_per100w"],
-                         round(raw["slop"] / wrapped["words"] * 100, 2))
+        self.assertEqual(wrapped["total_per100w"], round(raw["total"] / wrapped["words"] * 100, 2))
+        self.assertEqual(wrapped["slop_per100w"], round(raw["slop"] / wrapped["words"] * 100, 2))
 
     def test_hard_wrap_does_not_change_signals(self):
         # a sentence cut by line wrapping is still one sentence

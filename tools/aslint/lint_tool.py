@@ -19,24 +19,40 @@ import sys
 try:  # package import (tests, harness registry) or direct script run
     from tools.aslint.common import detect_lang, emit, lint_text, run_linter
     from tools.aslint.custom_rules import (
-        load_custom_rules, apply_custom_rules, merge_findings,
-        find_custom_rules_files, CustomRulesError
+        CustomRulesError,
+        apply_custom_rules,
+        find_custom_rules_files,
+        load_custom_rules,
+        merge_findings,
     )
     from tools.aslint.prose_signals import prose_signals
 except ImportError:
     from common import detect_lang, emit, lint_text, run_linter
     from custom_rules import (
-        load_custom_rules, apply_custom_rules, merge_findings,
-        find_custom_rules_files, CustomRulesError
+        CustomRulesError,
+        apply_custom_rules,
+        find_custom_rules_files,
+        load_custom_rules,
+        merge_findings,
     )
     from prose_signals import prose_signals
 
 
 def _slim(result):
     """Keep the fields an agent acts on. Drop the sample excerpts."""
-    keys = ("words", "sentences", "total", "total_per100w",
-            "slop", "cl", "slop_per100w", "cl_per100w",
-            "longest_sentence_words", "findings", "prose_signals")
+    keys = (
+        "words",
+        "sentences",
+        "total",
+        "total_per100w",
+        "slop",
+        "cl",
+        "slop_per100w",
+        "cl_per100w",
+        "longest_sentence_words",
+        "findings",
+        "prose_signals",
+    )
     return {k: result[k] for k in keys if k in result}
 
 
@@ -44,25 +60,25 @@ def _apply_custom_to_result(result, text, custom_rules):
     """Apply custom rules and merge with built-in findings."""
     if not custom_rules:
         return result
-    
+
     # Get built-in findings
-    builtin_findings = result.get('findings', [])
-    
+    builtin_findings = result.get("findings", [])
+
     # Apply custom rules
     custom_findings = apply_custom_rules(text, custom_rules)
-    
+
     # Merge findings
     merged_findings = merge_findings(builtin_findings, custom_findings)
-    
+
     # Update result
     result = result.copy()
-    result['findings'] = merged_findings
-    
+    result["findings"] = merged_findings
+
     # Recalculate counts if custom findings were added
     if custom_findings:
         custom_count = len(custom_findings)
-        result['custom_rules_count'] = custom_count
-    
+        result["custom_rules_count"] = custom_count
+
     return result
 
 
@@ -71,14 +87,19 @@ def lint_file(path, lang=None, custom_rules=None):
     text = pathlib.Path(path).read_text(encoding="utf-8")
     if lang is None:
         lang = detect_lang(text)
-    result = {"ok": True, "tool": "lint_file", "path": str(path),
-              "lang": lang, "result": _slim(run_linter(lang, path))}
+    result = {
+        "ok": True,
+        "tool": "lint_file",
+        "path": str(path),
+        "lang": lang,
+        "result": _slim(run_linter(lang, path)),
+    }
     result["result"]["prose_signals"] = prose_signals(text)
-    
+
     # Apply custom rules if provided
     if custom_rules:
-        result['result'] = _apply_custom_to_result(result['result'], text, custom_rules)
-    
+        result["result"] = _apply_custom_to_result(result["result"], text, custom_rules)
+
     return result
 
 
@@ -87,13 +108,12 @@ def lint_text_tool(text, lang=None, custom_rules=None):
     used, result = lint_text(text, lang)
     slim = _slim(result)
     slim["prose_signals"] = prose_signals(text)
-    final_result = {"ok": True, "tool": "lint_text", "path": "<text>",
-                    "lang": used, "result": slim}
-    
+    final_result = {"ok": True, "tool": "lint_text", "path": "<text>", "lang": used, "result": slim}
+
     # Apply custom rules if provided
     if custom_rules:
-        final_result['result'] = _apply_custom_to_result(final_result['result'], text, custom_rules)
-    
+        final_result["result"] = _apply_custom_to_result(final_result["result"], text, custom_rules)
+
     return final_result
 
 
@@ -107,28 +127,25 @@ def main(argv):
         elif a == "--lang":
             i += 1
             if i >= len(argv) or argv[i] not in ("en", "ru", "es", "de", "fr"):
-                emit({"ok": False, "tool": "lint",
-                      "error": "--lang needs en, ru, es, de or fr"})
+                emit({"ok": False, "tool": "lint", "error": "--lang needs en, ru, es, de or fr"})
                 return 2
             lang = argv[i]
         elif a == "--rules":
             i += 1
             if i >= len(argv):
-                emit({"ok": False, "tool": "lint",
-                      "error": "--rules needs a path"})
+                emit({"ok": False, "tool": "lint", "error": "--rules needs a path"})
                 return 2
             rules_paths.append(argv[i])
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
         elif a.startswith("--"):
-            emit({"ok": False, "tool": "lint",
-                  "error": f"unknown option {a}"})
+            emit({"ok": False, "tool": "lint", "error": f"unknown option {a}"})
             return 2
         else:
             files.append(a)
         i += 1
-    
+
     # Load custom rules if specified or auto-discover
     custom_rules = None
     if rules_paths:
@@ -146,7 +163,7 @@ def main(argv):
             except CustomRulesError as e:
                 emit({"ok": False, "tool": "lint", "error": f"custom rules error: {e}"})
                 return 2
-    
+
     results = []
     try:
         if use_stdin:
@@ -157,15 +174,14 @@ def main(argv):
         emit({"ok": False, "tool": "lint", "error": str(exc)})
         return 2
     if not results:
-        emit({"ok": False, "tool": "lint",
-              "error": "give a file or --stdin"})
+        emit({"ok": False, "tool": "lint", "error": "give a file or --stdin"})
         return 2
-    
+
     # Add custom rules info to output if used
     output = {"ok": True, "tool": "lint", "results": results}
     if custom_rules:
         output["custom_rules_loaded"] = len(custom_rules)
-    
+
     emit(output)
     return 0
 

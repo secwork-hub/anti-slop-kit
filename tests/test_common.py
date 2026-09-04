@@ -212,13 +212,7 @@ class TestEmit(unittest.TestCase):
 
     def test_emit_nested_dict(self):
         """Test emit with nested dictionary."""
-        obj = {
-            "level1": {
-                "level2": {
-                    "value": 123
-                }
-            }
-        }
+        obj = {"level1": {"level2": {"value": 123}}}
         out = emit_out(common.emit, obj)
         parsed = json.loads(out)
 
@@ -258,5 +252,5 @@ class TestRunLinter(unittest.TestCase):
                 self.assertIn("total_per100w", result)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

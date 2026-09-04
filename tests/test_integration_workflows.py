@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Integration tests: end-to-end workflows through the real entry points.
 
 Replaces the original scaffolding, whose TODOs referenced an
 `anti_slop_kit` package that never existed in this repo (#247).
 Everything below drives the actual linters and wrapper tools.
 """
+
 import contextlib
 import importlib.util
 import io
@@ -139,8 +139,7 @@ class TestValidateRewriteWorkflow(unittest.TestCase):
         result = rewrite_tool.validate_rewrite(original, rewrite, "en")
         self.assertTrue(result["ok"])
         self.assertEqual(result["verdict"], "accept")
-        self.assertLess(result["score"]["rewrite_per100w"],
-                        result["score"]["original_per100w"])
+        self.assertLess(result["score"]["rewrite_per100w"], result["score"]["original_per100w"])
 
     def test_lost_number_is_rejected(self):
         original = "Version 2.0 reads the config_key.\n"
@@ -151,8 +150,7 @@ class TestValidateRewriteWorkflow(unittest.TestCase):
         self.assertTrue(any("numbers" in r for r in result["reasons"]))
 
     def test_lang_autodetect_routes_cyrillic_to_ru(self):
-        result = rewrite_tool.validate_rewrite(
-            "Сервер читает файл.\n", "Сервер читает файл.\n")
+        result = rewrite_tool.validate_rewrite("Сервер читает файл.\n", "Сервер читает файл.\n")
         self.assertEqual(result["lang"], "ru")
 
 

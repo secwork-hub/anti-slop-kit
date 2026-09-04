@@ -37,8 +37,7 @@ CLEAN_DROPS_NUMBER = (
 
 def run_tool(*args, stdin=None):
     cmd = [sys.executable] + [str(a) for a in args]
-    return subprocess.run(cmd, input=stdin, capture_output=True,
-                          text=True, cwd=str(ROOT))
+    return subprocess.run(cmd, input=stdin, capture_output=True, text=True, cwd=str(ROOT))
 
 
 class TestLintTool(unittest.TestCase):
@@ -52,8 +51,7 @@ class TestLintTool(unittest.TestCase):
     def test_baseline_scores_above_clean_sample(self):
         clean = lint_tool.lint_file(ROOT / "en" / "samples" / "ste.md")
         slop = lint_tool.lint_file(ROOT / "en" / "samples" / "baseline.md")
-        self.assertGreater(slop["result"]["total_per100w"],
-                           clean["result"]["total_per100w"])
+        self.assertGreater(slop["result"]["total_per100w"], clean["result"]["total_per100w"])
 
     def test_language_autodetect(self):
         _, ru = common.lint_text("Сервис перезапускается после обновления.")
@@ -69,37 +67,36 @@ class TestLintTool(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_cli_stdout_is_exactly_one_json_object(self):
-        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py",
-                        ROOT / "en" / "samples" / "ste.md")
+        proc = run_tool(
+            ROOT / "tools" / "aslint" / "lint_tool.py", ROOT / "en" / "samples" / "ste.md"
+        )
         self.assertEqual(proc.returncode, 0)
         payload = json.loads(proc.stdout)
         self.assertTrue(payload["ok"])
         self.assertEqual(len(payload["results"]), 1)
 
     def test_cli_stdin(self):
-        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py",
-                        "--stdin", stdin=SLOP_WITH_NUMBER)
+        proc = run_tool(
+            ROOT / "tools" / "aslint" / "lint_tool.py", "--stdin", stdin=SLOP_WITH_NUMBER
+        )
         self.assertEqual(proc.returncode, 0)
         payload = json.loads(proc.stdout)
         self.assertEqual(payload["results"][0]["path"], "<text>")
 
     def test_cli_bad_option_exits_2(self):
-        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py",
-                        "--nope")
+        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py", "--nope")
         self.assertEqual(proc.returncode, 2)
         self.assertFalse(json.loads(proc.stdout)["ok"])
 
     def test_cli_missing_file_exits_2(self):
-        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py",
-                        ROOT / "no-such-file.md")
+        proc = run_tool(ROOT / "tools" / "aslint" / "lint_tool.py", ROOT / "no-such-file.md")
         self.assertEqual(proc.returncode, 2)
         self.assertFalse(json.loads(proc.stdout)["ok"])
 
 
 class TestValidateRewrite(unittest.TestCase):
     def test_accepts_clean_rewrite_that_keeps_bits(self):
-        out = rewrite_tool.validate_rewrite(SLOP_WITH_NUMBER,
-                                            CLEAN_KEEPS_BITS)
+        out = rewrite_tool.validate_rewrite(SLOP_WITH_NUMBER, CLEAN_KEEPS_BITS)
         self.assertEqual(out["verdict"], "accept")
         self.assertLessEqual(out["score"]["delta_per100w"], 0)
         self.assertEqual(out["fidelity"]["numbers"], [])
@@ -107,8 +104,7 @@ class TestValidateRewrite(unittest.TestCase):
         self.assertEqual(out["fidelity"]["urls"], [])
 
     def test_rejects_rewrite_that_drops_a_number(self):
-        out = rewrite_tool.validate_rewrite(SLOP_WITH_NUMBER,
-                                            CLEAN_DROPS_NUMBER)
+        out = rewrite_tool.validate_rewrite(SLOP_WITH_NUMBER, CLEAN_DROPS_NUMBER)
         self.assertEqual(out["verdict"], "reject")
         self.assertIn("2.5", out["fidelity"]["numbers"])
         self.assertTrue(out["reasons"])
@@ -116,6 +112,7 @@ class TestValidateRewrite(unittest.TestCase):
     def test_cli_exit_codes(self):
         tool = ROOT / "tools" / "aslint" / "rewrite_tool.py"
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             orig = pathlib.Path(tmp, "orig.md")
             good = pathlib.Path(tmp, "good.md")
@@ -130,8 +127,7 @@ class TestValidateRewrite(unittest.TestCase):
 
 class TestTransmitCheck(unittest.TestCase):
     def test_identical_text_passes(self):
-        out = transmit_check.transmit_check(SLOP_WITH_NUMBER,
-                                            SLOP_WITH_NUMBER)
+        out = transmit_check.transmit_check(SLOP_WITH_NUMBER, SLOP_WITH_NUMBER)
         self.assertTrue(out["passed"])
         self.assertTrue(all(out["checks"].values()))
 
@@ -147,18 +143,18 @@ class TestTransmitCheck(unittest.TestCase):
         source = "step alpha, then beta, then gamma"
         intact = "first alpha, next beta, finally gamma"
         out = transmit_check.transmit_check(
-            source, intact, constraints=["then beta"],
-            ordered=["alpha", "gamma"])
+            source, intact, constraints=["then beta"], ordered=["alpha", "gamma"]
+        )
         self.assertFalse(out["checks"]["constraints"])
         self.assertTrue(out["checks"]["ordering"])
         reordered = "gamma first, alpha second, beta third"
-        out2 = transmit_check.transmit_check(
-            source, reordered, ordered=["alpha", "gamma"])
+        out2 = transmit_check.transmit_check(source, reordered, ordered=["alpha", "gamma"])
         self.assertFalse(out2["checks"]["ordering"])
 
     def test_cli_flags(self):
         tool = ROOT / "tools" / "aslint" / "transmit_check.py"
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             src = pathlib.Path(tmp, "src.md")
             dst = pathlib.Path(tmp, "dst.md")
@@ -168,20 +164,16 @@ class TestTransmitCheck(unittest.TestCase):
             self.assertEqual(ok.returncode, 0)
             bad = run_tool(tool, src, dst, "--require", "port 9999")
             self.assertEqual(bad.returncode, 1)
-            self.assertIn("port 9999",
-                          json.loads(bad.stdout)["missing"]["constraints"])
+            self.assertIn("port 9999", json.loads(bad.stdout)["missing"]["constraints"])
 
 
 class TestRegistry(unittest.TestCase):
     def test_registry_lists_the_four_tools(self):
-        reg = json.loads(
-            (ROOT / "tools" / "hermes_registry.json").read_text())
+        reg = json.loads((ROOT / "tools" / "hermes_registry.json").read_text())
         names = {t["name"] for t in reg["tools"]}
-        self.assertEqual(names, {"lint_file", "lint_text",
-                                 "validate_rewrite", "transmit_check"})
+        self.assertEqual(names, {"lint_file", "lint_text", "validate_rewrite", "transmit_check"})
         self.assertTrue(reg["contract"]["properties"]["deterministic"])
-        self.assertFalse(
-            reg["contract"]["properties"]["generates_rewrites"])
+        self.assertFalse(reg["contract"]["properties"]["generates_rewrites"])
 
 
 if __name__ == "__main__":

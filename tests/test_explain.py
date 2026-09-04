@@ -3,6 +3,7 @@
 Runs en/ste-lint.py and ru/ru-ste-lint.py as subprocesses so the CLI
 contract is tested the way users and CI invoke it.
 """
+
 import json
 import os
 import subprocess
@@ -40,7 +41,9 @@ MARKUP = (
 def run_lint(*args, stdin=None):
     return subprocess.run(
         [sys.executable, EN_LINT, *args],
-        capture_output=True, text=True, input=stdin,
+        capture_output=True,
+        text=True,
+        input=stdin,
     )
 
 
@@ -50,8 +53,7 @@ class ExplainTests(unittest.TestCase):
         self.slop = os.path.join(self.dir, "slop.md")
         self.clean = os.path.join(self.dir, "clean.md")
         self.markup = os.path.join(self.dir, "markup.md")
-        for path, body in ((self.slop, SLOP), (self.clean, CLEAN),
-                           (self.markup, MARKUP)):
+        for path, body in ((self.slop, SLOP), (self.clean, CLEAN), (self.markup, MARKUP)):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(body)
 
@@ -86,8 +88,7 @@ class ExplainTests(unittest.TestCase):
     def test_github_format_emits_annotations(self):
         p = run_lint("--format", "github", self.slop)
         self.assertEqual(p.returncode, 0, p.stderr)
-        anns = [ln for ln in p.stdout.splitlines()
-                if ln.startswith("::warning ")]
+        anns = [ln for ln in p.stdout.splitlines() if ln.startswith("::warning ")]
         self.assertTrue(anns)
         self.assertIn("file=", anns[0])
         self.assertIn("line=1", anns[0])
@@ -129,7 +130,10 @@ RU_CLEAN = "Кэш держит ключи в памяти.\n\nВозьмите 
 def run_ru(*args, stdin=None):
     return subprocess.run(
         [sys.executable, RU_LINT, *args],
-        capture_output=True, text=True, input=stdin, cwd=ROOT,
+        capture_output=True,
+        text=True,
+        input=stdin,
+        cwd=ROOT,
     )
 
 
@@ -152,9 +156,7 @@ class RuExplainTests(unittest.TestCase):
         self.assertIn("words=", plain)
         self.assertIn("per100w=", plain)
         self.assertEqual(len(plain.strip().split("\n")), 1)
-        self.assertEqual(
-            plain, run_ru("--explain", self.slop).stdout.split("\n")[0] + "\n"
-        )
+        self.assertEqual(plain, run_ru("--explain", self.slop).stdout.split("\n")[0] + "\n")
 
     def test_explain_prints_line_numbers_and_suggestions(self):
         out = run_ru("--explain", self.slop).stdout

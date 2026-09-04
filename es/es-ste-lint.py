@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 es-ste-lint - anti-slop linter for Spanish technical prose.
 
@@ -19,41 +18,72 @@ Exit codes:
     1 - at least one file is above the threshold
     2 - bad arguments or unreadable file
 """
-import re, sys, json
+
+import json
+import re
+import sys
 
 CLERICAL = [
-    "a efectos de", "en virtud de", "por medio de la presente",
-    "en el marco de", "con el objeto de", "en el ámbito de",
+    "a efectos de",
+    "en virtud de",
+    "por medio de la presente",
+    "en el marco de",
+    "con el objeto de",
+    "en el ámbito de",
 ]
 
 MARKETING = [
-    "innovador", "innovadora", "revolucionario", "revolucionaria",
-    "de vanguardia", "solución integral", "de última generación",
+    "innovador",
+    "innovadora",
+    "revolucionario",
+    "revolucionaria",
+    "de vanguardia",
+    "solución integral",
+    "de última generación",
 ]
 
 AI_SLOP = [
-    "en el mundo de hoy", "en la era digital", "cabe destacar",
-    "es importante destacar", "es importante mencionar",
+    "en el mundo de hoy",
+    "en la era digital",
+    "cabe destacar",
+    "es importante destacar",
+    "es importante mencionar",
 ]
 
 HEDGE = [
-    "básicamente", "simplemente", "realmente", "actualmente",
+    "básicamente",
+    "simplemente",
+    "realmente",
+    "actualmente",
 ]
 
 # Technical register (mirrors the ru allowlist from issue #33): standard
 # documentation nouns built on these stems are correct doc vocabulary,
 # not slop. Lowercase prefix match.
 TECHNICAL_STEMS = (
-    "configuraci", "instalaci", "conexi", "sesi", "gesti",
-    "documentaci", "funcionamiento", "autenticaci", "autorizaci",
-    "validaci", "ejecuci", "eliminaci", "actualizaci", "migraci",
-    "integraci", "almacenamiento", "procesamiento", "rendimiento",
+    "configuraci",
+    "instalaci",
+    "conexi",
+    "sesi",
+    "gesti",
+    "documentaci",
+    "funcionamiento",
+    "autenticaci",
+    "autorizaci",
+    "validaci",
+    "ejecuci",
+    "eliminaci",
+    "actualizaci",
+    "migraci",
+    "integraci",
+    "almacenamiento",
+    "procesamiento",
+    "rendimiento",
 )
 
 # The slop bucket of the score split (mirrors en's SLOP_CATEGORIES): wording
 # problems. Everything else is controlled-language mechanics.
-SLOP_CATEGORIES = ("clerical_phrase", "marketing_language", "ai_slop",
-                   "hedge_word")
+SLOP_CATEGORIES = ("clerical_phrase", "marketing_language", "ai_slop", "hedge_word")
 
 SUGGEST = {
     "clerical_phrase": "Use la forma directa, sin fórmula administrativa.",
@@ -76,23 +106,27 @@ def _technical(word):
 def lint(text):
     words = len(text.split())
     v = {}
-    
+
     v["clerical_phrase"] = sum(text.lower().count(p) for p in CLERICAL)
     v["marketing_language"] = sum(text.lower().count(w) for w in MARKETING)
     v["ai_slop"] = sum(text.lower().count(p) for p in AI_SLOP)
     v["hedge_word"] = sum(text.lower().count(w) for w in HEDGE)
-    
-    sentences = re.split(r'[.!?]+', text)
+
+    sentences = re.split(r"[.!?]+", text)
     v["long_sentence(>20w)"] = sum(1 for s in sentences if len(s.split()) > 20)
-    
-    paragraphs = [p for p in text.split('\n\n') if p.strip()]
-    v["long_paragraph(>6s)"] = sum(1 for p in paragraphs if len(re.split(r'[.!?]+', p)) > 6)
-    
-    v["passive_voice"] = len(re.findall(r'\b(es|son|fue|fueron)\s+\w+(ado|ido|ada|ida)\b', text, re.I))
+
+    paragraphs = [p for p in text.split("\n\n") if p.strip()]
+    v["long_paragraph(>6s)"] = sum(1 for p in paragraphs if len(re.split(r"[.!?]+", p)) > 6)
+
+    v["passive_voice"] = len(
+        re.findall(r"\b(es|son|fue|fueron)\s+\w+(ado|ido|ada|ida)\b", text, re.I)
+    )
     v["nominalization"] = sum(
-        1 for m in re.finditer(r'\b\w+(ción|miento|aje)\b', text, re.I)
-        if not _technical(m.group(0)))
-    
+        1
+        for m in re.finditer(r"\b\w+(ción|miento|aje)\b", text, re.I)
+        if not _technical(m.group(0))
+    )
+
     total = sum(v.values())
     longest = max(len(s.split()) for s in sentences) if sentences else 0
     result = {
@@ -102,9 +136,12 @@ def lint(text):
         "total_per100w": round(total * 100.0 / words, 2) if words > 0 else 0,
         "longest_sentence": longest,
     }
+
     # en-shaped extras, appended after the original keys (#271); the wrapper
     # tools' _slim picks them up automatically.
-    per100 = lambda x: round(x * 100.0 / words, 2) if words > 0 else 0
+    def per100(x):
+        return round(x * 100.0 / words, 2) if words > 0 else 0
+
     slop = sum(v[cat] for cat in SLOP_CATEGORIES)
     result["sentences"] = len([s for s in sentences if s.strip()])
     result["per100w"] = {k: per100(x) for k, x in v.items()}
@@ -128,17 +165,25 @@ def diagnostics(text):
         s = line.strip()
         if not s:
             if para_start is not None and para_sents > 6:
-                out.append((para_start, "long_paragraph(>6s)",
-                            f"{para_sents} sentences",
-                            SUGGEST["long_paragraph(>6s)"]))
+                out.append(
+                    (
+                        para_start,
+                        "long_paragraph(>6s)",
+                        f"{para_sents} sentences",
+                        SUGGEST["long_paragraph(>6s)"],
+                    )
+                )
             para_start, para_sents = None, 0
             continue
         if para_start is None:
             para_start = i
         low = s.lower()
-        for cat, plist in (("clerical_phrase", CLERICAL),
-                           ("marketing_language", MARKETING),
-                           ("ai_slop", AI_SLOP), ("hedge_word", HEDGE)):
+        for cat, plist in (
+            ("clerical_phrase", CLERICAL),
+            ("marketing_language", MARKETING),
+            ("ai_slop", AI_SLOP),
+            ("hedge_word", HEDGE),
+        ):
             for ph in plist:
                 for _ in range(low.count(ph)):
                     out.append((i, cat, ph, SUGGEST[cat]))
@@ -147,19 +192,28 @@ def diagnostics(text):
         for p in parts:
             w = len(p.split())
             if w > 20:
-                out.append((i, "long_sentence(>20w)",
-                            f"{w} words: " + (p[:47] + "..." if len(p) > 50 else p),
-                            SUGGEST["long_sentence(>20w)"]))
-        for m in re.finditer(r'\b(?:es|son|fue|fueron)\s+\w+(?:ado|ido|ada|ida)\b',
-                             s, re.I):
+                out.append(
+                    (
+                        i,
+                        "long_sentence(>20w)",
+                        f"{w} words: " + (p[:47] + "..." if len(p) > 50 else p),
+                        SUGGEST["long_sentence(>20w)"],
+                    )
+                )
+        for m in re.finditer(r"\b(?:es|son|fue|fueron)\s+\w+(?:ado|ido|ada|ida)\b", s, re.I):
             out.append((i, "passive_voice", m.group(0), SUGGEST["passive_voice"]))
-        for m in re.finditer(r'\b\w+(?:ción|miento|aje)\b', s, re.I):
+        for m in re.finditer(r"\b\w+(?:ción|miento|aje)\b", s, re.I):
             if not _technical(m.group(0)):
-                out.append((i, "nominalization", m.group(0),
-                            SUGGEST["nominalization"]))
+                out.append((i, "nominalization", m.group(0), SUGGEST["nominalization"]))
     if para_start is not None and para_sents > 6:
-        out.append((para_start, "long_paragraph(>6s)",
-                    f"{para_sents} sentences", SUGGEST["long_paragraph(>6s)"]))
+        out.append(
+            (
+                para_start,
+                "long_paragraph(>6s)",
+                f"{para_sents} sentences",
+                SUGGEST["long_paragraph(>6s)"],
+            )
+        )
     out.sort(key=lambda d: (d[0], d[1]))
     return out
 
@@ -237,15 +291,17 @@ def main(argv):
         print(json.dumps({"<stdin>": result}, ensure_ascii=False, indent=2))
         _, metric, label = _count_metric(result, only)
         if max_score is not None and metric > max_score:
-            print(f"FAIL <stdin>: {metric:.2f} {label} "
-                  f"is above the limit of {max_score:.2f}", file=sys.stderr)
+            print(
+                f"FAIL <stdin>: {metric:.2f} {label} " f"is above the limit of {max_score:.2f}",
+                file=sys.stderr,
+            )
             return 1
         return 0
     failed = 0
     results = {}
     for filename in files:
         try:
-            with open(filename, 'r', encoding='utf-8') as f:
+            with open(filename, encoding="utf-8") as f:
                 text = f.read()
         except OSError as exc:
             print(f"ERROR {filename}: {exc}", file=sys.stderr)
@@ -259,7 +315,9 @@ def main(argv):
                 for ln, cat, match, sug in select(diagnostics(text), only)
             ]
         else:
-            line = f"{filename:30} words={result['words']:5d} total={count:4d} per100w={metric:6.2f}"
+            line = (
+                f"{filename:30} words={result['words']:5d} total={count:4d} per100w={metric:6.2f}"
+            )
             if breakdown:
                 line += f" slop={result['slop']:4d} cl={result['cl']:4d}"
             if only:
@@ -269,8 +327,10 @@ def main(argv):
                 for ln, cat, match, sug in select(diagnostics(text), only):
                     print(f"  L{ln:<5} {cat:22} {match!r:40} {sug}")
         if max_score is not None and metric > max_score:
-            print(f"FAIL {filename}: {metric:.2f} {label} "
-                  f"is above the limit of {max_score:.2f}", file=sys.stderr)
+            print(
+                f"FAIL {filename}: {metric:.2f} {label} " f"is above the limit of {max_score:.2f}",
+                file=sys.stderr,
+            )
             failed += 1
     if as_json:
         print(json.dumps(results, ensure_ascii=False, indent=2))

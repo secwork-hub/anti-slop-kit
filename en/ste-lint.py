@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ste-lint - anti-slop linter for English technical prose.
 
@@ -28,58 +27,167 @@ To exclude a region from the score, wrap it:
 This file is standalone on purpose. A skill directory is copied as a unit,
 so the linter must not import anything outside the standard library.
 """
-import re, sys, json, glob, os
+
+import glob
+import json
+import os
+import re
+import sys
 
 BANNED = [
-    "utilize", "utilise", "utilization", "leverage", "leveraging",
-    "facilitate", "facilitates", "commence", "terminate", "endeavor",
-    "endeavour", "ascertain", "aforementioned", "heretofore", "thereof",
-    "herein", "whilst", "amongst", "in order to", "due to the fact that",
-    "for the purpose of", "in the event that", "at this point in time",
-    "prior to", "subsequent to", "with regard to", "in terms of",
-    "a number of", "the vast majority of", "it should be noted that",
-    "it is important to note", "it's important to note",
-    "it is worth noting", "needless to say",
-    "utilizes", "utilized", "utilising", "utilised", "leverages",
-    "leveraged", "delve", "delves", "delved", "delving", "harness",
-    "harnesses", "harnessing", "showcase", "showcases", "showcasing",
-    "unlock", "unlocks", "unlocking", "elevate", "elevates", "elevating",
-    "empower", "empowers", "empowering", "embark", "embarks", "embarking",
+    "utilize",
+    "utilise",
+    "utilization",
+    "leverage",
+    "leveraging",
+    "facilitate",
+    "facilitates",
+    "commence",
+    "terminate",
+    "endeavor",
+    "endeavour",
+    "ascertain",
+    "aforementioned",
+    "heretofore",
+    "thereof",
+    "herein",
+    "whilst",
+    "amongst",
+    "in order to",
+    "due to the fact that",
+    "for the purpose of",
+    "in the event that",
+    "at this point in time",
+    "prior to",
+    "subsequent to",
+    "with regard to",
+    "in terms of",
+    "a number of",
+    "the vast majority of",
+    "it should be noted that",
+    "it is important to note",
+    "it's important to note",
+    "it is worth noting",
+    "needless to say",
+    "utilizes",
+    "utilized",
+    "utilising",
+    "utilised",
+    "leverages",
+    "leveraged",
+    "delve",
+    "delves",
+    "delved",
+    "delving",
+    "harness",
+    "harnesses",
+    "harnessing",
+    "showcase",
+    "showcases",
+    "showcasing",
+    "unlock",
+    "unlocks",
+    "unlocking",
+    "elevate",
+    "elevates",
+    "elevating",
+    "empower",
+    "empowers",
+    "empowering",
+    "embark",
+    "embarks",
+    "embarking",
 ]
 
 MARKETING = [
-    "seamless", "seamlessly", "robust", "powerful", "cutting-edge",
-    "state-of-the-art", "effortless", "effortlessly", "world-class",
-    "next-generation", "next-gen", "revolutionary", "groundbreaking",
-    "game-changing", "game changer", "best-in-class", "industry-leading",
-    "unparalleled", "unlock the power", "supercharge", "blazing fast",
-    "comprehensive solution", "holistic approach", "rich set of features",
-    "comprehensive", "plethora", "myriad", "renowned", "meticulous",
-    "meticulously", "invaluable", "vibrant", "fast-paced", "ever-evolving",
+    "seamless",
+    "seamlessly",
+    "robust",
+    "powerful",
+    "cutting-edge",
+    "state-of-the-art",
+    "effortless",
+    "effortlessly",
+    "world-class",
+    "next-generation",
+    "next-gen",
+    "revolutionary",
+    "groundbreaking",
+    "game-changing",
+    "game changer",
+    "best-in-class",
+    "industry-leading",
+    "unparalleled",
+    "unlock the power",
+    "supercharge",
+    "blazing fast",
+    "comprehensive solution",
+    "holistic approach",
+    "rich set of features",
+    "comprehensive",
+    "plethora",
+    "myriad",
+    "renowned",
+    "meticulous",
+    "meticulously",
+    "invaluable",
+    "vibrant",
+    "fast-paced",
+    "ever-evolving",
     "boasts",
 ]
 
 AI_SLOP = [
-    "let's dive in", "let us dive in", "dive deep", "deep dive into",
-    "in today's fast-paced world", "in the ever-evolving landscape",
-    "in the world of", "great question", "i hope this helps",
-    "hope that helps", "at the end of the day", "the bottom line is",
-    "when it comes to", "it's not just", "it is not just",
-    "more than just", "navigating the complexities", "delve into",
-    "tapestry", "testament to", "in conclusion,", "to sum up,",
-    "in today's world", "at its core", "look no further",
-    "navigate the landscape", "navigating the landscape",
-    "it's worth noting", "it is worth mentioning", "was added to replace",
+    "let's dive in",
+    "let us dive in",
+    "dive deep",
+    "deep dive into",
+    "in today's fast-paced world",
+    "in the ever-evolving landscape",
+    "in the world of",
+    "great question",
+    "i hope this helps",
+    "hope that helps",
+    "at the end of the day",
+    "the bottom line is",
+    "when it comes to",
+    "it's not just",
+    "it is not just",
+    "more than just",
+    "navigating the complexities",
+    "delve into",
+    "tapestry",
+    "testament to",
+    "in conclusion,",
+    "to sum up,",
+    "in today's world",
+    "at its core",
+    "look no further",
+    "navigate the landscape",
+    "navigating the landscape",
+    "it's worth noting",
+    "it is worth mentioning",
+    "was added to replace",
 ]
 
 HEDGE = [
-    "maybe", "perhaps", "arguably", "generally speaking",
-    "in most cases", "typically", "tends to", "somewhat", "fairly",
-    "relatively", "essentially", "basically", "actually", "quite possibly",
+    "maybe",
+    "perhaps",
+    "arguably",
+    "generally speaking",
+    "in most cases",
+    "typically",
+    "tends to",
+    "somewhat",
+    "fairly",
+    "relatively",
+    "essentially",
+    "basically",
+    "actually",
+    "quite possibly",
 ]
 
-CONTRACTION_RE = re.compile(
-    r"\b\w+'(?:s|t|re|ve|ll|d|m)\b|\b\w+\u2019(?:s|t|re|ve|ll|d|m)\b", re.I)
+CONTRACTION_RE = re.compile(r"\b\w+'(?:s|t|re|ve|ll|d|m)\b|\b\w+\u2019(?:s|t|re|ve|ll|d|m)\b", re.I)
 
 # Irregular past participles that do not end in -ed/-en, so the suffix rule
 # alone misses "is read", "is put", "was held".
@@ -89,49 +197,92 @@ IRREGULAR_PARTICIPLES = (
 )
 PASSIVE_RE = re.compile(
     r"\b(?:am|is|are|was|were|be|been|being|get|gets|got)\s+"
-    r"(?:\w+ly\s+)?(?:\w+(?:ed|en|own|ought|uilt|ent)|"
-    + IRREGULAR_PARTICIPLES + r")\b", re.I)
+    r"(?:\w+ly\s+)?(?:\w+(?:ed|en|own|ought|uilt|ent)|" + IRREGULAR_PARTICIPLES + r")\b",
+    re.I,
+)
 
-NOMINAL_RE = re.compile(
-    r"\b\w{4,}(?:tion|sion|ment|ance|ence|ility|ization|isation)s?\b", re.I)
+NOMINAL_RE = re.compile(r"\b\w{4,}(?:tion|sion|ment|ance|ence|ility|ization|isation)s?\b", re.I)
 # Domain nouns that match NOMINAL_RE but name technical concepts, not slop
 # (mirrors ru TECHNICAL_STEMS #33 and es #253). Full words; plurals fold in
 # _tech().
-TECHNICAL_NOUNS = frozenset({
-    "application", "authentication", "authorization", "compilation",
-    "compression", "configuration", "connection", "deletion", "deployment",
-    "description", "documentation", "deserialization", "encryption",
-    "eviction", "execution", "implementation", "initialization",
-    "installation", "integration", "maintainability", "migration",
-    "optimization", "production", "reconciliation", "reference",
-    "registration", "replication", "serialization", "subscription",
-    "synchronization", "transaction", "transmission", "validation",
-})
+TECHNICAL_NOUNS = frozenset(
+    {
+        "application",
+        "authentication",
+        "authorization",
+        "compilation",
+        "compression",
+        "configuration",
+        "connection",
+        "deletion",
+        "deployment",
+        "description",
+        "documentation",
+        "deserialization",
+        "encryption",
+        "eviction",
+        "execution",
+        "implementation",
+        "initialization",
+        "installation",
+        "integration",
+        "maintainability",
+        "migration",
+        "optimization",
+        "production",
+        "reconciliation",
+        "reference",
+        "registration",
+        "replication",
+        "serialization",
+        "subscription",
+        "synchronization",
+        "transaction",
+        "transmission",
+        "validation",
+    }
+)
 
 
 def _tech(word):
     """True if the word is a technical-register noun (plural folded)."""
     w = word.lower()
-    return (w in TECHNICAL_NOUNS
-            or w.endswith("s") and w[:-1] in TECHNICAL_NOUNS)
+    return w in TECHNICAL_NOUNS or w.endswith("s") and w[:-1] in TECHNICAL_NOUNS
 
 
 ING_MAIN_RE = re.compile(r"(?:^|(?<=[.!?]\s))\s*\w+ing\b", re.I)
 # Sentence-initial words that merely end in "-ing" and are not participle
 # openers (issue #13). Imperatives like "Bring the file." are good STE.
-ING_STOP = frozenset({
-    "anything", "bring", "cling", "during", "everything", "evening",
-    "fling", "king", "morning", "nothing", "offspring", "ring",
-    "something", "spring", "sting", "string", "swing", "thing", "wing",
-})
+ING_STOP = frozenset(
+    {
+        "anything",
+        "bring",
+        "cling",
+        "during",
+        "everything",
+        "evening",
+        "fling",
+        "king",
+        "morning",
+        "nothing",
+        "offspring",
+        "ring",
+        "something",
+        "spring",
+        "sting",
+        "string",
+        "swing",
+        "thing",
+        "wing",
+    }
+)
 MODAL_RE = re.compile(r"\b(?:could|should|would|may|might)\b", re.I)
 WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019\-/]*")
 
 # --- markup that must not be scored -------------------------------------------
 
 FRONTMATTER_RE = re.compile(r"\A---\r?\n.*?\r?\n---\r?\n", re.S)
-IGNORE_RE = re.compile(
-    r"<!--\s*anti-slop:\s*off\s*-->.*?<!--\s*anti-slop:\s*on\s*-->", re.S | re.I)
+IGNORE_RE = re.compile(r"<!--\s*anti-slop:\s*off\s*-->.*?<!--\s*anti-slop:\s*on\s*-->", re.S | re.I)
 FENCE_RE = re.compile(r"```.*?```", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -252,8 +403,7 @@ def categorised_matches(text, groups=PHRASE_GROUPS):
 
 def _ing_main_count(text):
     """Sentence-initial -ing matches, minus the non-participle stoplist."""
-    return sum(1 for m in ING_MAIN_RE.finditer(text)
-               if m.group(0).strip().lower() not in ING_STOP)
+    return sum(1 for m in ING_MAIN_RE.finditer(text) if m.group(0).strip().lower() not in ING_STOP)
 
 
 MIN_RATE_WORDS = 25
@@ -273,8 +423,7 @@ def lint(text):
     v["contraction"] = len(CONTRACTION_RE.findall(text))
     v["passive_voice"] = len(PASSIVE_RE.findall(text))
     v["ing_main_verb"] = _ing_main_count(text)
-    v["nominalization"] = sum(1 for w in NOMINAL_RE.findall(text)
-                              if not _tech(w))
+    v["nominalization"] = sum(1 for w in NOMINAL_RE.findall(text) if not _tech(w))
     cm = categorised_matches(text)
     bh = [ph for cat, ph, _ in cm if cat == "banned_word"]
     mh = [ph for cat, ph, _ in cm if cat == "marketing_adjective"]
@@ -282,8 +431,9 @@ def lint(text):
     v["banned_word"] = len(bh)
     v["marketing_adjective"] = len(mh)
     v["ai_slop"] = len(ah)
-    v["modal_hedge"] = (len(MODAL_RE.findall(text))
-                        + sum(1 for cat, _, _ in cm if cat == "modal_hedge"))
+    v["modal_hedge"] = len(MODAL_RE.findall(text)) + sum(
+        1 for cat, _, _ in cm if cat == "modal_hedge"
+    )
 
     paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
     v["long_paragraph(>6s)"] = sum(1 for p in paras if len(sentences(p)) > 6)
@@ -324,29 +474,67 @@ SUGGEST = {
 }
 
 REPLACE = {
-    "utilize": "use", "utilise": "use", "utilization": "use",
-    "leverage": "use", "leveraging": "use", "facilitate": "help",
-    "facilitates": "helps", "commence": "start", "terminate": "end",
-    "endeavor": "try", "endeavour": "try", "ascertain": "find out",
-    "aforementioned": "above", "heretofore": "until now", "thereof": "of it",
-    "herein": "here", "whilst": "while", "amongst": "among",
-    "in order to": "to", "due to the fact that": "because",
-    "for the purpose of": "to", "in the event that": "if",
-    "at this point in time": "now", "prior to": "before",
-    "subsequent to": "after", "with regard to": "about",
-    "in terms of": "in", "a number of": "several",
+    "utilize": "use",
+    "utilise": "use",
+    "utilization": "use",
+    "leverage": "use",
+    "leveraging": "use",
+    "facilitate": "help",
+    "facilitates": "helps",
+    "commence": "start",
+    "terminate": "end",
+    "endeavor": "try",
+    "endeavour": "try",
+    "ascertain": "find out",
+    "aforementioned": "above",
+    "heretofore": "until now",
+    "thereof": "of it",
+    "herein": "here",
+    "whilst": "while",
+    "amongst": "among",
+    "in order to": "to",
+    "due to the fact that": "because",
+    "for the purpose of": "to",
+    "in the event that": "if",
+    "at this point in time": "now",
+    "prior to": "before",
+    "subsequent to": "after",
+    "with regard to": "about",
+    "in terms of": "in",
+    "a number of": "several",
     "the vast majority of": "most",
-    "utilizes": "uses", "utilized": "used", "utilising": "using",
-    "utilised": "used", "leverages": "uses", "leveraged": "used",
-    "delve": "examine", "delves": "examines", "delved": "examined",
-    "delving": "examining", "harness": "use", "harnesses": "uses",
-    "harnessing": "using", "showcase": "show", "showcases": "shows",
-    "showcasing": "showing", "unlock": "enable", "unlocks": "enables",
-    "unlocking": "enabling", "elevate": "improve", "elevates": "improves",
-    "elevating": "improving", "empower": "let", "empowers": "lets",
-    "empowering": "letting", "embark": "start", "embarks": "starts",
-    "embarking": "starting", "comprehensive": "full", "plethora": "many",
-    "myriad": "many", "boasts": "has",
+    "utilizes": "uses",
+    "utilized": "used",
+    "utilising": "using",
+    "utilised": "used",
+    "leverages": "uses",
+    "leveraged": "used",
+    "delve": "examine",
+    "delves": "examines",
+    "delved": "examined",
+    "delving": "examining",
+    "harness": "use",
+    "harnesses": "uses",
+    "harnessing": "using",
+    "showcase": "show",
+    "showcases": "shows",
+    "showcasing": "showing",
+    "unlock": "enable",
+    "unlocks": "enables",
+    "unlocking": "enabling",
+    "elevate": "improve",
+    "elevates": "improves",
+    "elevating": "improving",
+    "empower": "let",
+    "empowers": "lets",
+    "empowering": "letting",
+    "embark": "start",
+    "embarks": "starts",
+    "embarking": "starting",
+    "comprehensive": "full",
+    "plethora": "many",
+    "myriad": "many",
+    "boasts": "has",
 }
 
 
@@ -406,8 +594,14 @@ def diagnostics(text):
         s = re.sub(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+", "", s)
         if not s:
             if para_start is not None and para_sents > 6:
-                out.append((para_start, "long_paragraph(>6s)",
-                            f"{para_sents} sentences", SUGGEST["long_paragraph(>6s)"]))
+                out.append(
+                    (
+                        para_start,
+                        "long_paragraph(>6s)",
+                        f"{para_sents} sentences",
+                        SUGGEST["long_paragraph(>6s)"],
+                    )
+                )
             para_start, para_sents = None, 0
             continue
         if para_start is None:
@@ -416,14 +610,23 @@ def diagnostics(text):
         para_sents += len(parts)
         for p in parts:
             if wc(p) > 20:
-                out.append((i, "long_sentence(>20w)",
-                            f"{wc(p)} words: " + (p[:47] + "..." if len(p) > 50 else p),
-                            SUGGEST["long_sentence(>20w)"]))
+                out.append(
+                    (
+                        i,
+                        "long_sentence(>20w)",
+                        f"{wc(p)} words: " + (p[:47] + "..." if len(p) > 50 else p),
+                        SUGGEST["long_sentence(>20w)"],
+                    )
+                )
         for _ in re.finditer(";", s):
             out.append((i, "semicolon", ";", SUGGEST["semicolon"]))
-        for cre, cat in ((CONTRACTION_RE, "contraction"), (PASSIVE_RE, "passive_voice"),
-                         (ING_MAIN_RE, "ing_main_verb"), (NOMINAL_RE, "nominalization"),
-                         (MODAL_RE, "modal_hedge")):
+        for cre, cat in (
+            (CONTRACTION_RE, "contraction"),
+            (PASSIVE_RE, "passive_voice"),
+            (ING_MAIN_RE, "ing_main_verb"),
+            (NOMINAL_RE, "nominalization"),
+            (MODAL_RE, "modal_hedge"),
+        ):
             for m in cre.finditer(s):
                 if cre is ING_MAIN_RE and m.group(0).strip().lower() in ING_STOP:
                     continue
@@ -432,8 +635,14 @@ def diagnostics(text):
                 out.append((i, cat, m.group(0), SUGGEST[cat]))
         _categorised_hits(s, i, out)
     if para_start is not None and para_sents > 6:
-        out.append((para_start, "long_paragraph(>6s)",
-                    f"{para_sents} sentences", SUGGEST["long_paragraph(>6s)"]))
+        out.append(
+            (
+                para_start,
+                "long_paragraph(>6s)",
+                f"{para_sents} sentences",
+                SUGGEST["long_paragraph(>6s)"],
+            )
+        )
     out.sort(key=lambda d: (d[0], d[1]))
     return out
 
@@ -455,7 +664,6 @@ def select(rows, only):
     return [row for row in rows if (row[1] in SLOP_CATEGORIES) == want_slop]
 
 
-
 def format_sarif(name, r, text, only):
     """Format results as SARIF 2.1.0 for enterprise tool integration."""
     # Define rules based on violation categories
@@ -463,89 +671,105 @@ def format_sarif(name, r, text, only):
         {
             "id": "nominalization",
             "name": "Nominalization",
-            "shortDescription": {"text": "Unnecessary nominalization (e.g., 'utilization' instead of 'use')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "shortDescription": {
+                "text": "Unnecessary nominalization (e.g., 'utilization' instead of 'use')"
+            },
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "passive_voice",
             "name": "Passive Voice",
-            "shortDescription": {"text": "Passive voice construction (e.g., 'is handled' instead of 'handles')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "shortDescription": {
+                "text": "Passive voice construction (e.g., 'is handled' instead of 'handles')"
+            },
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "long_sentence",
             "name": "Long Sentence",
             "shortDescription": {"text": "Sentence exceeds 20 words"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "banned_word",
             "name": "Banned Word",
             "shortDescription": {"text": "Banned word from ASD-STE100 list"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "marketing_adjective",
             "name": "Marketing Adjective",
             "shortDescription": {"text": "Marketing language that adds no technical value"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "ai_slop",
             "name": "AI Slop",
             "shortDescription": {"text": "Common AI-generated filler phrases"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
         },
         {
             "id": "modal_hedge",
             "name": "Modal Hedge",
             "shortDescription": {"text": "Hedging language that weakens statements"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md"
-        }
+            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+        },
     ]
-    
+
     # Build results from findings
     results = []
     if text is not None:
         for line_num, cat, match, sug in select(diagnostics(text), only):
             # Map category to rule index
-            rule_id = cat.replace("(>20w)", "").replace("(>6s)", "").replace("_verb", "").replace("_voice", "")
+            rule_id = (
+                cat.replace("(>20w)", "")
+                .replace("(>6s)", "")
+                .replace("_verb", "")
+                .replace("_voice", "")
+            )
             rule_index = next((i for i, r in enumerate(rules) if rule_id in r["id"]), 0)
-            
-            results.append({
-                "ruleId": rules[rule_index]["id"],
-                "ruleIndex": rule_index,
-                "level": "warning",
-                "message": {"text": f"{match} → {sug}"},
-                "locations": [{
-                    "physicalLocation": {
-                        "artifactLocation": {"uri": name},
-                        "region": {"startLine": line_num}
-                    }
-                }]
-            })
-    
+
+            results.append(
+                {
+                    "ruleId": rules[rule_index]["id"],
+                    "ruleIndex": rule_index,
+                    "level": "warning",
+                    "message": {"text": f"{match} → {sug}"},
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {"uri": name},
+                                "region": {"startLine": line_num},
+                            }
+                        }
+                    ],
+                }
+            )
+
     sarif = {
         "version": "2.1.0",
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
-        "runs": [{
-            "tool": {
-                "driver": {
-                    "name": "anti-slop-kit",
-                    "version": "1.0.0",
-                    "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
-                    "rules": rules
-                }
-            },
-            "results": results
-        }]
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "anti-slop-kit",
+                        "version": "1.0.0",
+                        "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+            }
+        ],
     }
-    
+
     return sarif
 
 
-def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
-           breakdown=False, only=None):
+def report(
+    name, r, as_json, max_score, explain=False, fmt="text", text=None, breakdown=False, only=None
+):
     count, metric, label = r["total"], r["total_per100w"], "per 100 words"
     if only == "slop":
         count, metric, label = r["slop"], r["slop_per100w"], "slop per 100 words"
@@ -556,18 +780,15 @@ def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
         if text is not None:
             findings = []
             for line_num, cat, match, sug in select(diagnostics(text), only):
-                findings.append({
-                    "line": line_num,
-                    "rule": cat,
-                    "match": match,
-                    "suggestion": sug
-                })
+                findings.append({"line": line_num, "rule": cat, "match": match, "suggestion": sug})
             output[name]["findings"] = findings
         print(json.dumps(output, ensure_ascii=False, indent=2))
     else:
-        line = (f"{os.path.basename(name):28} words={r['words']:5d} "
-                f"total={count:4d} per100w={metric:6.2f} "
-                f"maxsent={r['longest_sentence_words']:3d}")
+        line = (
+            f"{os.path.basename(name):28} words={r['words']:5d} "
+            f"total={count:4d} per100w={metric:6.2f} "
+            f"maxsent={r['longest_sentence_words']:3d}"
+        )
         if breakdown:
             line += f" slop={r['slop']:4d} cl={r['cl']:4d}"
         if only:
@@ -578,23 +799,27 @@ def report(name, r, as_json, max_score, explain=False, fmt="text", text=None,
         print(json.dumps(sarif, ensure_ascii=False, indent=2))
     elif text is not None and fmt == "github" and not as_json:
         for line, cat, match, sug in select(diagnostics(text), only):
-            print(f"::warning file={name},line={line},title={cat}::"
-                  f"{_gh_escape(match)} -- {_gh_escape(sug)}")
+            print(
+                f"::warning file={name},line={line},title={cat}::"
+                f"{_gh_escape(match)} -- {_gh_escape(sug)}"
+            )
     elif text is not None and explain and not as_json:
         for line, cat, match, sug in select(diagnostics(text), only):
             print(f"  L{line:<5} {cat:22} {match!r:40} {sug}")
     if max_score is not None and metric > max_score:
-        print(f"FAIL {name}: {metric:.2f} {label} "
-              f"is above the limit of {max_score:.2f}", file=sys.stderr)
+        print(
+            f"FAIL {name}: {metric:.2f} {label} " f"is above the limit of {max_score:.2f}",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
 
-def run(files, as_json=False, max_score=None, explain=False, fmt="text",
-        breakdown=False, only=None):
+def run(
+    files, as_json=False, max_score=None, explain=False, fmt="text", breakdown=False, only=None
+):
     if not files:
-        return report("<stdin>", lint(sys.stdin.read()), True, max_score,
-                      only=only)
+        return report("<stdin>", lint(sys.stdin.read()), True, max_score, only=only)
     expanded = []
     for f in files:
         expanded += sorted(glob.glob(f)) if any(c in f for c in "*?[") else [f]
@@ -606,8 +831,7 @@ def run(files, as_json=False, max_score=None, explain=False, fmt="text",
         except OSError as exc:
             print(f"ERROR {f}: {exc}", file=sys.stderr)
             return 2
-        failed += report(f, lint(text), as_json, max_score,
-                         explain, fmt, text, breakdown, only)
+        failed += report(f, lint(text), as_json, max_score, explain, fmt, text, breakdown, only)
     return 1 if failed else 0
 
 
@@ -679,253 +903,277 @@ if __name__ == "__main__":
 
 # === MARKDOWN STRUCTURE ANALYSIS ===
 
+
 class MarkdownStructureAnalyzer:
-    '''Analyzes markdown document structure for quality issues.'''
-    
+    """Analyzes markdown document structure for quality issues."""
+
     def __init__(self):
         self.violations = []
-    
+
     def analyze(self, lines):
-        '''Run all markdown structure checks.'''
+        """Run all markdown structure checks."""
         self.check_heading_hierarchy(lines)
         self.check_section_lengths(lines)
         self.check_code_blocks(lines)
         self.check_list_abuse(lines)
         return self.violations
-    
+
     def check_heading_hierarchy(self, lines):
-        '''Check that heading levels don't skip (e.g., H1 -> H3).'''
+        """Check that heading levels don't skip (e.g., H1 -> H3)."""
         prev_level = 0
         for i, line in enumerate(lines, 1):
-            if line.startswith('#'):
+            if line.startswith("#"):
                 level = len(line.split()[0])
                 if prev_level > 0 and level > prev_level + 1:
-                    self.violations.append({
-                        'rule': 'md_heading_skip',
-                        'desc': f'Heading level jumps from H{prev_level} to H{level}',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "md_heading_skip",
+                            "desc": f"Heading level jumps from H{prev_level} to H{level}",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
                 prev_level = level
-    
+
     def check_section_lengths(self, lines):
-        '''Check for sections that are too long (>30 lines) or too short (<2 lines).'''
+        """Check for sections that are too long (>30 lines) or too short (<2 lines)."""
         section_start = 0
         section_heading = None
-        
+
         for i, line in enumerate(lines, 1):
-            if line.startswith('#'):
+            if line.startswith("#"):
                 # Check previous section
                 if section_heading and section_start > 0:
                     length = i - section_start - 1
                     if length > 30:
-                        self.violations.append({
-                            'rule': 'md_section_too_long',
-                            'desc': f'Section has {length} lines (max 30)',
-                            'line': section_start,
-                            'text': section_heading.strip()[:60]
-                        })
+                        self.violations.append(
+                            {
+                                "rule": "md_section_too_long",
+                                "desc": f"Section has {length} lines (max 30)",
+                                "line": section_start,
+                                "text": section_heading.strip()[:60],
+                            }
+                        )
                     elif length < 2 and length > 0:
-                        self.violations.append({
-                            'rule': 'md_section_too_short',
-                            'desc': f'Section has only {length} line(s)',
-                            'line': section_start,
-                            'text': section_heading.strip()[:60]
-                        })
-                
+                        self.violations.append(
+                            {
+                                "rule": "md_section_too_short",
+                                "desc": f"Section has only {length} line(s)",
+                                "line": section_start,
+                                "text": section_heading.strip()[:60],
+                            }
+                        )
+
                 section_start = i
                 section_heading = line
-        
+
         # Check last section
         if section_heading and section_start > 0:
             length = len(lines) - section_start
             if length > 30:
-                self.violations.append({
-                    'rule': 'md_section_too_long',
-                    'desc': f'Final section has {length} lines (max 30)',
-                    'line': section_start,
-                    'text': section_heading.strip()[:60]
-                })
-    
+                self.violations.append(
+                    {
+                        "rule": "md_section_too_long",
+                        "desc": f"Final section has {length} lines (max 30)",
+                        "line": section_start,
+                        "text": section_heading.strip()[:60],
+                    }
+                )
+
     def check_code_blocks(self, lines):
-        '''Check that code blocks specify language.'''
+        """Check that code blocks specify language."""
         in_code_block = False
-        code_block_start = 0
-        
+
         for i, line in enumerate(lines, 1):
-            if line.strip().startswith('\x60\x60\x60'):  # Use hex for backticks
+            if line.strip().startswith("\x60\x60\x60"):  # Use hex for backticks
                 if not in_code_block:
                     # Opening fence
                     in_code_block = True
-                    code_block_start = i
                     # Check if language is specified
                     fence = line.strip()
-                    if len(fence) == 3 or fence.endswith(' '):
-                        self.violations.append({
-                            'rule': 'md_code_no_lang',
-                            'desc': 'Code block without language specification',
-                            'line': i,
-                            'text': line.strip()
-                        })
+                    if len(fence) == 3 or fence.endswith(" "):
+                        self.violations.append(
+                            {
+                                "rule": "md_code_no_lang",
+                                "desc": "Code block without language specification",
+                                "line": i,
+                                "text": line.strip(),
+                            }
+                        )
                 else:
                     # Closing fence
                     in_code_block = False
-    
+
     def check_list_abuse(self, lines):
-        '''Detect excessive list usage (>5 consecutive list items).'''
+        """Detect excessive list usage (>5 consecutive list items)."""
         list_count = 0
         list_start = 0
-        
+
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
-            if stripped.startswith('-') or stripped.startswith('*') or stripped.startswith('+'):
+            if stripped.startswith("-") or stripped.startswith("*") or stripped.startswith("+"):
                 if list_count == 0:
                     list_start = i
                 list_count += 1
             else:
                 if list_count > 5:
-                    self.violations.append({
-                        'rule': 'md_list_abuse',
-                        'desc': f'Long list with {list_count} items (consider prose or table)',
-                        'line': list_start,
-                        'text': f'List starts here'
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "md_list_abuse",
+                            "desc": f"Long list with {list_count} items (consider prose or table)",
+                            "line": list_start,
+                            "text": "List starts here",
+                        }
+                    )
                 list_count = 0
-        
+
         # Check if document ends with long list
         if list_count > 5:
-            self.violations.append({
-                'rule': 'md_list_abuse',
-                'desc': f'Long list with {list_count} items at end (consider prose or table)',
-                'line': list_start,
-                'text': f'List starts here'
-            })
+            self.violations.append(
+                {
+                    "rule": "md_list_abuse",
+                    "desc": f"Long list with {list_count} items at end (consider prose or table)",
+                    "line": list_start,
+                    "text": "List starts here",
+                }
+            )
 
 
 def check_markdown_structure(lines):
-    '''Run markdown structure analysis.'''
+    """Run markdown structure analysis."""
     analyzer = MarkdownStructureAnalyzer()
     return analyzer.analyze(lines)
 
 
 # === CODE COMMENT ANALYSIS ===
 
+
 class CodeCommentAnalyzer:
-    '''Analyzes code comments for quality issues.'''
+    """Analyzes code comments for quality issues."""
 
     def __init__(self):
         self.violations = []
 
     def analyze(self, lines):
-        '''Run all code comment checks.'''
+        """Run all code comment checks."""
         self.check_comment_density(lines)
         self.check_obvious_comments(lines)
         self.check_todo_in_comments(lines)
         self.check_what_vs_why(lines)
         return self.violations
-    
+
     def check_comment_density(self, lines):
-        '''Check comment-to-code ratio.'''
+        """Check comment-to-code ratio."""
         code_lines = 0
         comment_lines = 0
-        
+
         for line in lines:
             stripped = line.strip()
             if not stripped:
                 continue
             # Python comments
-            if stripped.startswith('#'):
+            if stripped.startswith("#"):
                 comment_lines += 1
             # C-style comments
-            elif stripped.startswith('//') or stripped.startswith('/*'):
+            elif stripped.startswith("//") or stripped.startswith("/*"):
                 comment_lines += 1
             else:
                 code_lines += 1
-        
+
         if code_lines == 0:
             return
-        
+
         ratio = comment_lines / code_lines
-        
+
         # Very low ratio (<5%) suggests no documentation
         if ratio < 0.05 and code_lines > 20:
-            self.violations.append({
-                'rule': 'code_low_comment_ratio',
-                'desc': f'Very low comment ratio ({ratio:.1%}) for {code_lines} code lines',
-                'line': 0,
-                'text': f'{comment_lines} comments, {code_lines} code'
-            })
-        
+            self.violations.append(
+                {
+                    "rule": "code_low_comment_ratio",
+                    "desc": f"Very low comment ratio ({ratio:.1%}) for {code_lines} code lines",
+                    "line": 0,
+                    "text": f"{comment_lines} comments, {code_lines} code",
+                }
+            )
+
         # Very high ratio (>80%) suggests mostly comments
         if ratio > 0.80 and comment_lines > 10:
-            self.violations.append({
-                'rule': 'code_high_comment_ratio',
-                'desc': f'Very high comment ratio ({ratio:.1%})',
-                'line': 0,
-                'text': f'{comment_lines} comments, {code_lines} code'
-            })
-    
+            self.violations.append(
+                {
+                    "rule": "code_high_comment_ratio",
+                    "desc": f"Very high comment ratio ({ratio:.1%})",
+                    "line": 0,
+                    "text": f"{comment_lines} comments, {code_lines} code",
+                }
+            )
+
     def check_obvious_comments(self, lines):
-        '''Detect comments that just restate the code.'''
+        """Detect comments that just restate the code."""
         obvious_patterns = [
-            (r'#\s*increment\s*(counter|variable|i|j|k)\s*$', 'obvious: increment'),
-            (r'#\s*return\s*(the\s*)?(value|result)\s*$', 'obvious: return'),
-            (r'#\s*check\s*if\s*$', 'obvious: check if'),
-            (r'//\s*increment\s*(counter|variable|i|j|k)\s*$', 'obvious: increment'),
-            (r'//\s*return\s*(the\s*)?(value|result)\s*$', 'obvious: return'),
+            (r"#\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
+            (r"#\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
+            (r"#\s*check\s*if\s*$", "obvious: check if"),
+            (r"//\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
+            (r"//\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
         ]
-        
+
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
             for pattern, desc in obvious_patterns:
                 if re.search(pattern, stripped, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_obvious_comment',
-                        'desc': desc,
-                        'line': i,
-                        'text': stripped[:60]
-                    })
-    
+                    self.violations.append(
+                        {
+                            "rule": "code_obvious_comment",
+                            "desc": desc,
+                            "line": i,
+                            "text": stripped[:60],
+                        }
+                    )
+
     def check_todo_in_comments(self, lines):
-        '''Detect TODO comments that should be tracked differently.'''
+        """Detect TODO comments that should be tracked differently."""
         todo_patterns = [
-            r'#\s*TODO\b',
-            r'#\s*FIXME\b',
-            r'//\s*TODO\b',
-            r'//\s*FIXME\b',
+            r"#\s*TODO\b",
+            r"#\s*FIXME\b",
+            r"//\s*TODO\b",
+            r"//\s*FIXME\b",
         ]
-        
+
         for i, line in enumerate(lines, 1):
             for pattern in todo_patterns:
                 if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_todo_comment',
-                        'desc': 'TODO in comment (track in issue system instead)',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
-    
+                    self.violations.append(
+                        {
+                            "rule": "code_todo_comment",
+                            "desc": "TODO in comment (track in issue system instead)",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
+
     def check_what_vs_why(self, lines):
-        '''Detect comments that explain WHAT instead of WHY.'''
+        """Detect comments that explain WHAT instead of WHY."""
         what_patterns = [
-            r'#\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)',
-            r'#\s*(this\s+)?(variable|field)\s+(holds|stores|contains)',
-            r'//\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)',
-            r'//\s*(this\s+)?(variable|field)\s+(holds|stores|contains)',
+            r"#\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
+            r"#\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
+            r"//\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
+            r"//\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
         ]
-        
+
         for i, line in enumerate(lines, 1):
             for pattern in what_patterns:
                 if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append({
-                        'rule': 'code_what_not_why',
-                        'desc': 'Comment explains WHAT, not WHY',
-                        'line': i,
-                        'text': line.strip()[:60]
-                    })
+                    self.violations.append(
+                        {
+                            "rule": "code_what_not_why",
+                            "desc": "Comment explains WHAT, not WHY",
+                            "line": i,
+                            "text": line.strip()[:60],
+                        }
+                    )
 
 
 def check_code_comments(lines):
-    '''Run code comment analysis.'''
+    """Run code comment analysis."""
     analyzer = CodeCommentAnalyzer()
     return analyzer.analyze(lines)

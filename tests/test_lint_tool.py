@@ -66,7 +66,7 @@ class TestLintFile(WithTmpDir):
 
     def test_lint_file_nonexistent(self):
         """Test linting a nonexistent file."""
-        with self.assertRaises(Exception):  # Should raise FileNotFoundError
+        with self.assertRaises(FileNotFoundError):
             lint_tool.lint_file("/nonexistent/file.md")
 
 
@@ -215,7 +215,7 @@ class TestSlimFunction(unittest.TestCase):
             "cl_per100w": 30.0,
             "longest_sentence_words": 25,
             "findings": [],
-            "extra_field": "should be removed"
+            "extra_field": "should be removed",
         }
 
         slimmed = lint_tool._slim(full_result)
@@ -227,10 +227,7 @@ class TestSlimFunction(unittest.TestCase):
 
     def test_slim_handles_missing_keys(self):
         """Test that _slim() handles missing keys gracefully."""
-        partial_result = {
-            "words": 100,
-            "total": 50
-        }
+        partial_result = {"words": 100, "total": 50}
 
         slimmed = lint_tool._slim(partial_result)
 
@@ -239,5 +236,5 @@ class TestSlimFunction(unittest.TestCase):
         self.assertEqual(len(slimmed), 2)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -326,9 +326,7 @@ def render_markdown(summary: Dict[str, Any]) -> str:
 
     for key, value in (summary.get("by_task_type") or {}).items():
         lines.append(
-            f"| {_md_escape(key)} "
-            f"| {value['aggregate_fidelity']} "
-            f"| {value['task_count']} |"
+            f"| {_md_escape(key)} " f"| {value['aggregate_fidelity']} " f"| {value['task_count']} |"
         )
 
     lines.extend(
@@ -343,9 +341,7 @@ def render_markdown(summary: Dict[str, Any]) -> str:
 
     for key, value in (summary.get("by_population") or {}).items():
         lines.append(
-            f"| {_md_escape(key)} "
-            f"| {value['aggregate_fidelity']} "
-            f"| {value['task_count']} |"
+            f"| {_md_escape(key)} " f"| {value['aggregate_fidelity']} " f"| {value['task_count']} |"
         )
 
     lines.extend(
@@ -428,8 +424,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
 
     if args.strict and any(
-        row.get("error") or row.get("metadata_error")
-        for row in summary.get("results", [])
+        row.get("error") or row.get("metadata_error") for row in summary.get("results", [])
     ):
         return 1
 

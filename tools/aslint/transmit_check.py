@@ -23,8 +23,12 @@ def _ordering_ok(transmitted: str, tokens: list[str]) -> bool:
     return True
 
 
-def transmit_check(source: str, transmitted: str, constraints: list[str] | None = None,
-                   ordered: list[str] | None = None) -> dict[str, Any]:
+def transmit_check(
+    source: str,
+    transmitted: str,
+    constraints: list[str] | None = None,
+    ordered: list[str] | None = None,
+) -> dict[str, Any]:
     """Diff one hop. Returns the tool result dict."""
     constraints = constraints or []
     ordered = ordered or []
@@ -64,8 +68,7 @@ def main(argv: list[str]) -> int:
         if a in ("--require", "--order"):
             i += 1
             if i >= len(argv):
-                emit({"ok": False, "tool": "transmit_check",
-                      "error": f"{a} needs a value"})
+                emit({"ok": False, "tool": "transmit_check", "error": f"{a} needs a value"})
                 return 2
             if a == "--require":
                 requires.append(argv[i])
@@ -75,15 +78,19 @@ def main(argv: list[str]) -> int:
             print(__doc__)
             return 0
         elif a.startswith("--"):
-            emit({"ok": False, "tool": "transmit_check",
-                  "error": f"unknown option {a}"})
+            emit({"ok": False, "tool": "transmit_check", "error": f"unknown option {a}"})
             return 2
         else:
             files.append(a)
         i += 1
     if len(files) != 2:
-        emit({"ok": False, "tool": "transmit_check",
-              "error": "usage: transmit_check.py SOURCE.md TRANSMITTED.md"})
+        emit(
+            {
+                "ok": False,
+                "tool": "transmit_check",
+                "error": "usage: transmit_check.py SOURCE.md TRANSMITTED.md",
+            }
+        )
         return 2
     try:
         source = pathlib.Path(files[0]).read_text(encoding="utf-8")

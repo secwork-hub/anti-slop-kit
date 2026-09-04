@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y \
     git \
     && rm -rf /var/lib/apt/lists/*
 
+# Run as an unprivileged user, not root
+RUN useradd --create-home aslint
+
 # Copy requirements first for better caching
 COPY pyproject.toml ./
 
@@ -18,6 +21,9 @@ RUN pip install --no-cache-dir -e .
 
 # Copy the rest of the application
 COPY . .
+
+# Drop privileges before the entrypoint
+USER aslint
 
 # Set the entrypoint
 ENTRYPOINT ["aslint"]

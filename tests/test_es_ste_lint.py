@@ -206,5 +206,94 @@ class TestEsParity(WithTmpDir):
         self.assertIn("total_per100w", payload["<stdin>"])
 
 
+ES_CLEAN_SAMPLE = ROOT / "es" / "samples" / "skill.md"
+ES_SLOP = "Esta solución innovadora y revolucionaria es robusta."
+
+
+class TestSpanishCLI(WithTmpDir):
+    """The --only/--breakdown/--max surface of main() (phase-1 W1.3)."""
+
+    def write_slop(self):
+        path = self.tmp_path / "slop.md"
+        path.write_text(ES_SLOP, encoding="utf-8")
+        return str(path)
+
+    def test_clean_sample_returns_zero(self):
+        self.assertEqual(es_ste_lint.main([str(ES_CLEAN_SAMPLE)]), 0)
+
+    def test_max_threshold_exceeded_returns_one(self):
+        self.assertEqual(es_ste_lint.main(["--max", "0", self.write_slop()]), 1)
+
+    def test_max_equals_form_is_accepted(self):
+        self.assertEqual(es_ste_lint.main(["--max=100", self.write_slop()]), 0)
+
+    def test_only_slop_component_is_accepted(self):
+        self.assertEqual(es_ste_lint.main(["--only", "slop", "--max=100", self.write_slop()]), 0)
+
+    def test_only_without_value_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--only"]), 2)
+
+    def test_only_with_bad_value_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--only", "nope", "x.md"]), 2)
+
+    def test_only_with_bad_equals_value_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--only=nope", "x.md"]), 2)
+
+    def test_max_without_number_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--max"]), 2)
+
+    def test_max_with_non_numeric_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--max", "abc", "x.md"]), 2)
+
+    def test_max_with_non_numeric_equals_form_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--max=abc", "x.md"]), 2)
+
+    def test_help_returns_zero_and_prints_usage(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("--only", buf.getvalue())
+
+    def test_unknown_option_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["--nope", "x.md"]), 2)
+
+    def test_json_output_contains_file_and_findings(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--json", self.write_slop()])
+        out = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("slop.md", out)
+        self.assertIn('"findings"', out)
+
+    def test_explain_prints_line_numbers(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--explain", self.write_slop()])
+        self.assertEqual(code, 0)
+        self.assertIn("L1", buf.getvalue())
+
+    def test_breakdown_prints_component_counts(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = es_ste_lint.main(["--breakdown", self.write_slop()])
+        self.assertEqual(code, 0)
+        self.assertIn("slop=", buf.getvalue())
+
+    def test_no_arguments_reads_stdin(self):
+        from unittest import mock
+
+        buf = io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(ES_CLEAN_SAMPLE.read_text(encoding="utf-8"))):
+            with contextlib.redirect_stdout(buf):
+                code = es_ste_lint.main([])
+        self.assertEqual(code, 0)
+        self.assertIn('"<stdin>"', buf.getvalue())
+
+    def test_unreadable_input_returns_two(self):
+        self.assertEqual(es_ste_lint.main(["/nonexistent/file.md"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

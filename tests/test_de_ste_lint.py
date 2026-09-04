@@ -192,5 +192,77 @@ class TestGermanLintCLI(WithTmpDir):
         self.assertIn("{", out)  # JSON output contains braces
 
 
+DE_CLEAN_SAMPLE = ROOT / "de" / "samples" / "ste.md"
+DE_SLOP = "Dies ist grundsätzlich ein eigentlich einfaches Dokument."
+
+
+class TestGermanCLIExtended(WithTmpDir):
+    """Full CLI surface: --max forms, --explain, stdin, error paths."""
+
+    def test_clean_sample_exits_zero(self):
+        result, _ = captured(de_ste_lint.main, [str(DE_CLEAN_SAMPLE)])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 0)
+
+    def test_max_threshold_exceeded_exits_one(self):
+        path = self.tmp_path / "slop.md"
+        path.write_text(DE_SLOP, encoding="utf-8")
+        result, _ = captured(de_ste_lint.main, ["--max", "0", str(path)])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 1)
+
+    def test_max_equals_form_is_accepted(self):
+        path = self.tmp_path / "slop.md"
+        path.write_text(DE_SLOP, encoding="utf-8")
+        result, _ = captured(de_ste_lint.main, ["--max=100", str(path)])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 0)
+
+    def test_max_without_number_exits_two(self):
+        result, _ = captured(de_ste_lint.main, ["--max"])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 2)
+
+    def test_max_with_non_numeric_exits_two(self):
+        result, _ = captured(de_ste_lint.main, ["--max", "abc", "x.md"])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 2)
+
+    def test_max_with_non_numeric_equals_form_exits_two(self):
+        result, _ = captured(de_ste_lint.main, ["--max=abc", "x.md"])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 2)
+
+    def test_unknown_option_exits_two(self):
+        result, _ = captured(de_ste_lint.main, ["--nope", "x.md"])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 2)
+
+    def test_explain_lists_findings(self):
+        path = self.tmp_path / "slop.md"
+        path.write_text(DE_SLOP, encoding="utf-8")
+        result, out = captured(de_ste_lint.main, ["--explain", str(path)])
+        self.assertIsInstance(result, SystemExit)
+        self.assertIn("  - ", out)
+
+    def test_no_arguments_reads_stdin(self):
+        with mock.patch("sys.stdin", io.StringIO(DE_CLEAN_SAMPLE.read_text(encoding="utf-8"))):
+            result, out = captured(de_ste_lint.main, [])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 0)
+        self.assertIn('"<stdin>"', out)
+
+    def test_stdin_with_max_exceeded_exits_one(self):
+        with mock.patch("sys.stdin", io.StringIO(DE_SLOP)):
+            result, _ = captured(de_ste_lint.main, ["--max", "0"])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 1)
+
+    def test_unreadable_input_exits_two(self):
+        result, _ = captured(de_ste_lint.main, [str(self.tmp_path)])
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

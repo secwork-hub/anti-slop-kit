@@ -6,6 +6,7 @@ Ported to unittest so scripts/check.sh collects it (issue #242).
 """
 
 import os
+import pathlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -515,6 +516,106 @@ rules:
         self.assertTrue(any(f["match"] == "synergy" for f in findings))
         self.assertTrue(any(f["match"] == "foo" for f in findings))
         self.assertTrue(all(f["severity"] in ("high", "medium") for f in findings))
+
+
+class TestShippedExampleRules(unittest.TestCase):
+    """examples/custom-rules/basic-rules.yaml must load (issue: comments).
+
+    A comment line before the first list item used to become a phantom
+    rule without an id, so the shipped example exited 2 on --rules.
+    """
+
+    EXAMPLE = str(
+        pathlib.Path(__file__).resolve().parents[1]
+        / "examples"
+        / "custom-rules"
+        / "basic-rules.yaml"
+    )
+
+    def test_example_file_loads_all_rules(self):
+        rules = load_custom_rules([self.EXAMPLE])
+        ids = [rule["id"] for rule in rules]
+        self.assertEqual(len(rules), 5)
+        self.assertEqual(
+            ids,
+            [
+                "avoid-jargon",
+                "domain-terms",
+                "company-banned",
+                "version-format",
+                "expand-acronyms",
+            ],
+        )
+
+    def test_example_rule_matches_text(self):
+        rules = load_custom_rules([self.EXAMPLE])
+        findings = apply_custom_rules("Synergy drives the ecosystem.", rules)
+        self.assertTrue(findings)
+
+
+class TestLoaderAndValidatorErrors(WithTmpDir):
+    """Every CustomRulesError branch, one trigger per branch."""
+
+    def write_rules(self, body):
+        path = self.tmp_path / "rules.yaml"
+        path.write_text(body, encoding="utf-8")
+        return str(path)
+
+    def test_load_yaml_file_unreadable_raises(self):
+        with self.assertRaises(CustomRulesError):
+            load_yaml_file(str(self.tmp_path / "missing.yaml"))
+
+    def test_missing_rules_key_raises(self):
+        path = self.write_rules("name: x\n")
+        with self.assertRaises(CustomRulesError) as caught:
+            load_custom_rules([path])
+        self.assertIn("missing 'rules'", str(caught.exception))
+
+    def test_rules_not_a_list_raises(self):
+        path = self.write_rules("rules:\n  a: 1\n")
+        with self.assertRaises(CustomRulesError) as caught:
+            load_custom_rules([path])
+        self.assertIn("must be a list", str(caught.exception))
+
+    def test_rule_missing_message_field_raises(self):
+        path = self.write_rules(
+            "rules:\n" "  - id: r1\n" '    pattern: "foo"\n' "    severity: high\n"
+        )
+        with self.assertRaises(CustomRulesError) as caught:
+            load_custom_rules([path])
+        self.assertIn("missing required field 'message'", str(caught.exception))
+
+    def test_rule_with_invalid_severity_raises(self):
+        path = self.write_rules(
+            "rules:\n"
+            "  - id: r1\n"
+            '    pattern: "foo"\n'
+            "    severity: critical\n"
+            '    message: "Found {match}"\n'
+        )
+        with self.assertRaises(CustomRulesError) as caught:
+            load_custom_rules([path])
+        self.assertIn("invalid severity", str(caught.exception))
+
+    def test_rule_with_invalid_regex_raises(self):
+        path = self.write_rules(
+            "rules:\n"
+            "  - id: r1\n"
+            '    pattern: "(["\n'
+            "    severity: high\n"
+            '    message: "Found {match}"\n'
+        )
+        with self.assertRaises(CustomRulesError) as caught:
+            load_custom_rules([path])
+        self.assertIn("invalid regex", str(caught.exception))
+
+    def test_find_custom_rules_files_honours_search_paths(self):
+        existing = self.write_rules(
+            'rules:\n  - id: r1\n    pattern: "x"\n    severity: low\n    message: "m"\n'
+        )
+        found = find_custom_rules_files([existing, str(self.tmp_path / "missing.yaml")])
+        self.assertIn(existing, found)
+        self.assertNotIn(str(self.tmp_path / "missing.yaml"), found)
 
 
 if __name__ == "__main__":

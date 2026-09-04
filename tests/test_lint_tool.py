@@ -6,9 +6,12 @@ Ported to unittest so scripts/check.sh collects it (issue #242).
 
 import contextlib
 import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.aslint import lint_tool
 
@@ -234,6 +237,134 @@ class TestSlimFunction(unittest.TestCase):
         self.assertIn("words", slimmed)
         self.assertIn("total", slimmed)
         self.assertEqual(len(slimmed), 2)
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+EXAMPLE_RULES = ROOT_DIR / "examples" / "custom-rules" / "basic-rules.yaml"
+
+
+class TestLintToolMain(WithTmpDir):
+    """Direct main(argv) tests: parsing, routing, exit codes (W1.3)."""
+
+    def run_main(self, argv, stdin=None):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            if stdin is not None:
+                with mock.patch("sys.stdin", io.StringIO(stdin)):
+                    code = lint_tool.main(argv)
+            else:
+                code = lint_tool.main(argv)
+        return code, buf.getvalue()
+
+    def test_help_returns_zero_and_prints_usage(self):
+        code, out = self.run_main(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("lint_file", out)
+
+    def test_unknown_option_is_rejected(self):
+        code, out = self.run_main(["--nope", "x.md"])
+        self.assertEqual(code, 2)
+        self.assertIn('"ok": false', out)
+
+    def test_lang_without_value_is_rejected(self):
+        code, out = self.run_main(["--lang"])
+        self.assertEqual(code, 2)
+
+    def test_lang_with_unknown_value_is_rejected(self):
+        code, out = self.run_main(["--lang", "xx"])
+        self.assertEqual(code, 2)
+        self.assertIn("en, ru, es, de or fr", out)
+
+    def test_rules_without_path_is_rejected(self):
+        code, _ = self.run_main(["--rules"])
+        self.assertEqual(code, 2)
+
+    def test_rules_with_unreadable_file_is_rejected(self):
+        code, out = self.run_main(["--rules", "/nonexistent/rules.yaml", "x.md"])
+        self.assertEqual(code, 2)
+        self.assertIn("custom rules error", out)
+
+    def test_no_input_is_rejected(self):
+        code, out = self.run_main([])
+        self.assertEqual(code, 2)
+        self.assertIn("give a file or --stdin", out)
+
+    def test_stdin_mode_lints_text(self):
+        code, out = self.run_main(["--stdin"], stdin="# Test\n\nThis is a test document.")
+        self.assertEqual(code, 0)
+        self.assertIn('"lint_text"', out)
+
+    def test_file_mode_with_explicit_lang(self):
+        target = self.tmp_path / "doc.md"
+        target.write_text("# Test\n\nThis is a test document.")
+        code, out = self.run_main(["--lang", "en", str(target)])
+        self.assertEqual(code, 0)
+        self.assertIn('"lint_file"', out)
+
+    def test_unreadable_input_file_returns_two(self):
+        code, out = self.run_main(["/nonexistent/file.md"])
+        self.assertEqual(code, 2)
+        self.assertIn('"ok": false', out)
+
+    def test_custom_rules_count_appears_in_output(self):
+        target = self.tmp_path / "jargon.md"
+        target.write_text("Synergy drives the ecosystem.")
+        code, out = self.run_main(["--rules", str(EXAMPLE_RULES), str(target)])
+        self.assertEqual(code, 0)
+        self.assertIn('"custom_rules_loaded"', out)
+
+
+class TestDirectScriptRun(unittest.TestCase):
+    """`python3 tools/aslint/lint_tool.py` must work without the package path.
+
+    The script runs with its own directory on sys.path, so the package
+    import fails and the fallback imports in lint_tool must kick in.
+    """
+
+    def test_help_via_direct_script_run(self):
+        proc = subprocess.run(
+            [sys.executable, str(ROOT_DIR / "tools" / "aslint" / "lint_tool.py"), "--help"],
+            capture_output=True,
+            text=True,
+            cwd=str(ROOT_DIR),
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("lint_file", proc.stdout)
+
+    def test_fallback_imports_execute_without_package_path(self):
+        """Cover the except-ImportError branch in lint_tool itself.
+
+        tools/ is removed from sys.modules and from sys.path, the file's
+        own directory is put on sys.path instead: exactly the state a
+        direct `python3 tools/aslint/lint_tool.py` run produces.
+        """
+        import importlib.util
+
+        script = ROOT_DIR / "tools" / "aslint" / "lint_tool.py"
+        saved_modules = {
+            name: sys.modules.pop(name)
+            for name in list(sys.modules)
+            if name == "tools" or name.startswith("tools.")
+        }
+        saved_path = list(sys.path)
+        try:
+            aslint_dir = str(ROOT_DIR / "tools" / "aslint")
+            sys.path = [aslint_dir] + [
+                entry
+                for entry in saved_path
+                if entry and Path(entry).resolve() != ROOT_DIR.resolve()
+            ]
+            spec = importlib.util.spec_from_file_location("lint_tool_fallback", script)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+
+            self.assertTrue(hasattr(module, "lint_file"))
+            self.assertTrue(hasattr(module, "lint_text_tool"))
+        finally:
+            sys.path = saved_path
+            sys.modules.update(saved_modules)
+            for name in ("lint_tool_fallback", "common", "custom_rules", "prose_signals"):
+                sys.modules.pop(name, None)
 
 
 if __name__ == "__main__":

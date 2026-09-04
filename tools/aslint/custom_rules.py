@@ -108,7 +108,7 @@ def _parse_list(lines: List[str]) -> List[Dict[str, Any]]:
 
     for line in lines:
         stripped = line.strip()
-        if not stripped:
+        if not stripped or stripped.startswith("#"):
             continue
 
         if stripped.startswith("-"):

@@ -6,7 +6,9 @@ model generation the rules were tuned against. The flag is additive:
 existing outputs and the clean-sample gates are untouched (rule 5).
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import subprocess
@@ -57,9 +59,9 @@ class VersionFlagTests(unittest.TestCase):
                 payload = json.loads(proc.stdout)
                 pack = payload["rulepack"]
                 self.assertEqual(pack["id"], pid)
-                base = {"calibrated", "id", "target", "version"}
-                self.assertTrue(base <= set(pack))
-                self.assertTrue(set(pack) <= base | {"sources"})
+                # sources is uniform: present on every pack, empty when
+                # the pack pins nothing
+                self.assertEqual(set(pack), {"calibrated", "id", "sources", "target", "version"})
 
     def test_version_does_not_lint(self):
         # the flag answers and leaves: no per-file report lines
@@ -92,23 +94,42 @@ class RulepackSchemaTests(unittest.TestCase):
                 self.assertTrue(pack["target"].strip())
                 # every pack names a target model generation with a dating
                 self.assertRegex(pack["target"], r"\d{4}")
-                # external sources, when present, are pinned and non-empty
-                for source in pack.get("sources", {}).values():
+                # external sources are uniform: always a dict, values pinned
+                self.assertIsInstance(pack["sources"], dict)
+                for source in pack["sources"].values():
                     self.assertTrue(source.strip())
-        # the en pack pins the Kobak CSV it embedded (#290, landed a01b87b)
+        # the en pack pins the Kobak CSV exactly once: RULEPACK references
+        # the generated EXCESS_VOCAB_SOURCE - no restated sha, no drift
         module = load("en/ste-lint.py", "ste_lint_version_sources")
-        self.assertIn("53db991", module.RULEPACK["sources"]["kobak-excess-vocab"])
+        self.assertEqual(
+            module.RULEPACK["sources"],
+            {"kobak-excess-vocab": module.EXCESS_VOCAB_SOURCE},
+        )
+        self.assertIn("53db991", module.EXCESS_VOCAB_SOURCE)
 
-    def test_print_version_returns_zero(self):
-        module = load("en/ste-lint.py", "ste_lint_version_print")
-        self.assertEqual(module.print_version(), 0)
-        self.assertEqual(module.print_version(as_json=True), 0)
+    def test_print_version_both_branches_all_linters(self):
+        # exercised under importlib so the json.dumps and print lines in
+        # de/es/fr/ru count towards coverage (subprocess runs do not)
+        for lang, (relpath, pid) in LINTERS.items():
+            with self.subTest(lang=lang):
+                module = load(relpath, f"ste_lint_version_print_{lang}")
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(module.print_version(), 0)
+                self.assertIn(pid, buf.getvalue())
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(module.print_version(as_json=True), 0)
+                pack = json.loads(buf.getvalue())["rulepack"]
+                self.assertEqual(pack["id"], pid)
+                self.assertEqual(set(pack), {"calibrated", "id", "sources", "target", "version"})
 
     def test_main_version_early_exit(self):
         for lang, (relpath, _pid) in LINTERS.items():
             with self.subTest(lang=lang):
                 module = load(relpath, f"ste_lint_version_main_{lang}")
                 self.assertEqual(module.main(["--version"]), 0)
+                self.assertEqual(module.main(["--version", "--json"]), 0)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ Ported to unittest so scripts/check.sh collects it (issue #242).
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,34 @@ def run_cli(argv):
         with contextlib.redirect_stdout(buf):
             result = cli.main()
     return result, buf.getvalue()
+
+
+class TestCLIVersion(WithTmpDir):
+    """--version on the umbrella CLI (README: verify installation)."""
+
+    def test_version_lists_all_rulepacks(self):
+        result, out = run_cli(["aslint", "--version"])
+        self.assertEqual(result, 0)
+        self.assertIn("anti-slop-kit", out)
+        for pid in ("de-ste", "en-ste", "es-ste", "fr-ste", "ru-ste"):
+            self.assertIn(pid, out)
+        self.assertIn("2026.09", out)
+        self.assertIn("calibrated 2026-09-05", out)
+
+    def test_version_json_all_rulepacks(self):
+        result, out = run_cli(["aslint", "--version", "--json"])
+        self.assertEqual(result, 0)
+        payload = json.loads(out)
+        self.assertEqual(len(payload["rulepacks"]), 5)
+        en = payload["rulepacks"]["en-ste"]
+        self.assertEqual(set(en), {"calibrated", "id", "sources", "target", "version"})
+        self.assertIn("53db991", en["sources"]["kobak-excess-vocab"])
+
+    def test_version_dominates_dispatch(self):
+        # first-arg --version answers before any subcommand routing
+        result, out = run_cli(["aslint", "--version", "--rewrite"])
+        self.assertEqual(result, 0)
+        self.assertIn("en-ste", out)
 
 
 class TestCLIMain(WithTmpDir):

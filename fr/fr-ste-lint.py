@@ -31,6 +31,8 @@ RULEPACK = {
     "version": "2026.09",
     "calibrated": "2026-09-05",
     "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
+    # external rule sources, pinned; this pack has none yet
+    "sources": {},
 }
 
 # French-specific slop patterns

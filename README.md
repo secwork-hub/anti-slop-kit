@@ -40,7 +40,7 @@ Clone and install in development mode:
 
 Check if package is installed:
 
-    anti-slop-kit --version
+    anti-slop-check --version
 
 Or run tests:
 

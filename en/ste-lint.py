@@ -43,12 +43,9 @@ RULEPACK = {
     "version": "2026.09",
     "calibrated": "2026-09-05",
     "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
-    "sources": {
-        "kobak-excess-vocab": (
-            "berenslab/llm-excess-vocab commit 53db991 (2026-05-22), MIT; "
-            "type=style rows, see EXCESS_VOCAB_SOURCE"
-        ),
-    },
+    # sources: filled in after the excess-vocab block below - the pin
+    # lives exactly once, in EXCESS_VOCAB_SOURCE
+    "sources": {},
 }
 
 BANNED = [
@@ -681,6 +678,10 @@ EXCESS_TIER2_RE = re.compile(
     r"\b(" + "|".join(re.escape(w) for w in EXCESS_TIER2) + r")\b", re.IGNORECASE
 )
 # <<< excess-vocab
+
+# One source of truth for the Kobak pin: RULEPACK references the
+# generated EXCESS_VOCAB_SOURCE instead of restating the commit sha.
+RULEPACK["sources"] = {"kobak-excess-vocab": EXCESS_VOCAB_SOURCE}
 
 
 def _tech(word):

@@ -10,27 +10,25 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import pathlib
 import sys
 
 from . import lint_tool, rewrite_tool, transmit_check
-
-_ROOT = pathlib.Path(__file__).resolve().parents[2]
-_LINTERS = (
-    "en/ste-lint.py",
-    "de/de-ste-lint.py",
-    "es/es-ste-lint.py",
-    "fr/fr-ste-lint.py",
-    "ru/ru-ste-lint.py",
-)
+from .common import LINTERS  # one source of truth for the linter list
 
 
 def _rulepacks():
-    """RULEPACK from each language linter, keyed by pack id."""
+    """RULEPACK from each language linter, keyed by pack id.
+
+    Iterates common.LINTERS so a sixth language shows up in --version
+    the moment it is registered there. Linters that are not on disk
+    (a non-editable wheel ships only the tools package) are skipped.
+    """
     packs = {}
-    for relpath in _LINTERS:
-        name = "rulepack_" + relpath.replace("/", "_").replace("-", "_")[:-3]
-        spec = importlib.util.spec_from_file_location(name, _ROOT / relpath)
+    for linter_path in LINTERS.values():
+        if not linter_path.exists():
+            continue
+        name = "rulepack_" + linter_path.stem.replace("-", "_")
+        spec = importlib.util.spec_from_file_location(name, linter_path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         packs[module.RULEPACK["id"]] = module.RULEPACK
@@ -38,15 +36,21 @@ def _rulepacks():
 
 
 def _print_version(as_json):
-    """The kit version: every rulepack, its version, and its target."""
+    """The kit version: every rulepack's id, version, calibration date,
+    and target."""
     packs = _rulepacks()
     if as_json:
         print(json.dumps({"rulepacks": packs}, ensure_ascii=False, sort_keys=True))
         return 0
+    if not packs:
+        print("anti-slop-kit: no rulepacks found in this installation")
+        print("the language linters ship in the source tree; install")
+        print("editable (pip install -e .) to lint with them")
+        return 0
     print("anti-slop-kit")
     for pid in sorted(packs):
         pack = packs[pid]
-        print(f"  {pid} {pack['version']} calibrated {pack['calibrated']}")
+        print(f"  {pid} {pack['version']} calibrated {pack['calibrated']}" f" - {pack['target']}")
     return 0
 
 

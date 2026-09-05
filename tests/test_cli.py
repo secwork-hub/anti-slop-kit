@@ -44,6 +44,29 @@ class TestCLIVersion(WithTmpDir):
             self.assertIn(pid, out)
         self.assertIn("2026.09", out)
         self.assertIn("calibrated 2026-09-05", out)
+        # the docstring's promise, kept in text too: the target model
+        # generation each pack is tuned against
+        self.assertIn("RLHF assistant prose, 2024-2026", out)
+
+    def test_rulepacks_follow_the_common_linter_list(self):
+        # one source of truth: a sixth language registered in
+        # common.LINTERS appears in --version without touching cli.py
+        from tools.aslint.common import LINTERS
+
+        self.assertEqual(len(cli._rulepacks()), len(LINTERS))
+
+    def test_version_without_linters_degrades_gracefully(self):
+        # a non-editable wheel ships only the tools package: no
+        # traceback, a plain answer, exit 0
+        missing = {"en": Path("/nonexistent") / "ste-lint.py"}
+        with patch.object(cli, "LINTERS", missing):
+            result, out = run_cli(["aslint", "--version"])
+        self.assertEqual(result, 0)
+        self.assertIn("no rulepacks found", out)
+        with patch.object(cli, "LINTERS", missing):
+            result, out = run_cli(["aslint", "--version", "--json"])
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(out), {"rulepacks": {}})
 
     def test_version_json_all_rulepacks(self):
         result, out = run_cli(["aslint", "--version", "--json"])

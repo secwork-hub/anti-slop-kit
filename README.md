@@ -42,6 +42,11 @@ Check if package is installed:
 
     anti-slop-check --version
 
+The command lists every rulepack with its version and calibration date.
+The language linters themselves ship in the source tree, so a
+non-editable `pip install` carries only the `tools` package - install
+editable (`pip install -e .`) to lint with the rulepacks.
+
 Or run tests:
 
     python -m pytest tests/

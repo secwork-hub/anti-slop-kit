@@ -9,10 +9,15 @@ import unittest
 
 from tools.aslint import lint_tool
 from tools.aslint.prose_signals import (
+    LIST_HEAVY_AT,
     _sentences,
     burstiness,
+    em_dash_per_1000w,
+    list_ratio,
+    not_but_count,
     prose_signals,
     starter_repetition,
+    tricolon_count,
 )
 
 # uniform ~8-word sentences, repeated heads: the LLM tell
@@ -208,6 +213,94 @@ class ProseSignalsTest(unittest.TestCase):
         base = prose_signals(HUMAN)
         leaked = prose_signals(HUMAN + "\n" + UNCLOSED_HTML_COMMENT)
         self.assertEqual(base, leaked)
+
+
+class ScienceLayerTest(unittest.TestCase):
+    """W2.3: list ratio, em-dash density, tricolons, not-but frames.
+
+    All advisory: new keys ride along, none of them may touch totals.
+    """
+
+    def test_list_ratio_bullets(self):
+        doc = "# Title\n- one thing\n- another thing\n* third thing\n1. fourth thing"
+        self.assertEqual(list_ratio(doc), 0.8)
+        self.assertIn("list_heavy", prose_signals(doc)["advisories"])
+
+    def test_list_ratio_prose_is_zero(self):
+        self.assertEqual(list_ratio(HUMAN), 0.0)
+        self.assertNotIn("list_heavy", prose_signals(HUMAN)["advisories"])
+
+    def test_list_ratio_mixed_below_threshold(self):
+        doc = HUMAN + "\n- one bullet"
+        self.assertLess(list_ratio(doc), LIST_HEAVY_AT)
+        self.assertNotIn("list_heavy", prose_signals(doc)["advisories"])
+
+    def test_list_ratio_empty_is_none(self):
+        self.assertIsNone(list_ratio("   \n\t "))
+
+    def test_list_ratio_ignores_code_fences(self):
+        doc = "```\n- not a bullet\n- still code\n```\n" + HUMAN
+        self.assertEqual(list_ratio(doc), 0.0)
+
+    def test_em_dash_density(self):
+        # 4 em-dashes in 8 words: extreme, fires the advisory
+        dense = "Alpha \u2014 beta \u2014 gamma \u2014 delta epsilon zulu."
+        self.assertGreaterEqual(em_dash_per_1000w(dense), 10.0)
+        self.assertIn("em_dash_heavy", prose_signals(dense)["advisories"])
+
+    def test_em_dash_density_clean_prose(self):
+        self.assertEqual(em_dash_per_1000w(HUMAN), 0.0)
+        self.assertNotIn("em_dash_heavy", prose_signals(HUMAN)["advisories"])
+
+    def test_em_dash_per_1000w_empty_is_none(self):
+        self.assertIsNone(em_dash_per_1000w(""))
+
+    def test_tricolons_counted_and_flagged(self):
+        two = "The stack is robust, scalable, and secure. " "The plan is fast, cheap, and reliable."
+        self.assertEqual(tricolon_count(_sentences(two)), 2)
+        self.assertIn("tricolons", prose_signals(two)["advisories"])
+
+    def test_single_tricolon_is_not_a_pattern(self):
+        one = "The stack is robust, scalable, and secure."
+        self.assertEqual(tricolon_count(_sentences(one)), 1)
+        self.assertNotIn("tricolons", prose_signals(one)["advisories"])
+
+    def test_not_but_frames_counted_and_flagged(self):
+        two = "It is not just a tool, but a partner. " "This is not a toy, but a statement."
+        self.assertEqual(not_but_count(_sentences(two)), 2)
+        self.assertIn("not_but_contrasts", prose_signals(two)["advisories"])
+
+    def test_single_not_but_is_not_a_pattern(self):
+        one = "It is not just a tool, but a partner."
+        self.assertEqual(not_but_count(_sentences(one)), 1)
+        self.assertNotIn("not_but_contrasts", prose_signals(one)["advisories"])
+
+    def test_new_keys_present_alongside_old(self):
+        ps = prose_signals(HUMAN)
+        for key in ("burstiness", "starter_repetition", "staccato_punchlines"):
+            self.assertIn(key, ps)
+        for key in ("list_ratio", "em_dash_per_1000w", "tricolons", "not_but_contrasts"):
+            self.assertIn(key, ps)
+        self.assertEqual(ps["tricolons"], 0)
+        self.assertEqual(ps["not_but_contrasts"], 0)
+
+    def test_new_advisories_never_touch_totals(self):
+        # stack every structural tell in one doc; the linter total must
+        # match the same text run through the raw linter
+        doc = (
+            "- bullet one\n- bullet two\n- bullet three\n"
+            "It is not just a tool, but a partner. "
+            "This is not a toy, but a statement. "
+            "The stack is robust, scalable, and secure. "
+            "The plan is fast, cheap, and reliable."
+        )
+        from tools.aslint.common import lint_text
+
+        _, raw = lint_text(doc)
+        wrapped = lint_tool.lint_text_tool(doc)["result"]
+        self.assertTrue(set(wrapped["prose_signals"]["advisories"]))
+        self.assertEqual(wrapped["total"], raw["total"])
+        self.assertEqual(wrapped["slop"], raw["slop"])
 
 
 if __name__ == "__main__":

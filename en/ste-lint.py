@@ -36,6 +36,18 @@ import os
 import re
 import sys
 
+try:  # package layout (tests, harness) or a run from the repo root
+    from tools.aslint.doc_checks import (
+        CodeCommentAnalyzer as _CodeCommentAnalyzer,
+        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+    )
+except ImportError:  # direct script run: the repo root is not on sys.path yet
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from tools.aslint.doc_checks import (  # type: ignore[no-redef]
+        CodeCommentAnalyzer as _CodeCommentAnalyzer,
+        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+    )
+
 # rulepack identity: what these rules are, and what they were tuned against.
 # calibrated = date this pack last changed; bump version with every rule change.
 RULEPACK = {
@@ -1396,274 +1408,64 @@ if __name__ == "__main__":
 
 # === MARKDOWN STRUCTURE ANALYSIS ===
 
+# === MARKDOWN STRUCTURE AND CODE COMMENT CHECKS (shared engine) ===
+# The engine lives in tools/aslint/doc_checks.py (W5.3); this file keeps
+# the English messages and patterns as data. The zero-argument
+# constructors are part of the tested API, hence the thin subclasses.
 
-class MarkdownStructureAnalyzer:
-    """Analyzes markdown document structure for quality issues."""
+MD_MSGS = {
+    "heading_jump": "Heading level jumps from H{prev_level} to H{level}",
+    "section_long": "Section has {length} lines (max 30)",
+    "section_short": "Section has only {length} line(s)",
+    "section_long_final": "Final section has {length} lines (max 30)",
+    "code_no_lang": "Code block without language specification",
+    "long_list": "Long list with {list_count} items (consider prose or table)",
+    "long_list_end": "Long list with {list_count} items at end (consider prose or table)",
+    "list_starts": "List starts here",
+}
+
+CC_MSGS = {
+    "low_ratio": "Very low comment ratio ({ratio:.1%}) for {code_lines} code lines",
+    "high_ratio": "Very high comment ratio ({ratio:.1%})",
+    "ratio_text": "{comment_lines} comments, {code_lines} code",
+    "todo": "TODO in comment (track in issue system instead)",
+    "what_not_why": "Comment explains WHAT, not WHY",
+}
+
+OBVIOUS_PATTERNS = [
+    (r"#\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
+    (r"#\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
+    (r"#\s*check\s*if\s*$", "obvious: check if"),
+    (r"//\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
+    (r"//\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
+]
+
+WHAT_PATTERNS = [
+    r"#\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
+    r"#\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
+    r"//\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
+    r"//\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
+]
+
+
+class MarkdownStructureAnalyzer(_MarkdownStructureAnalyzer):
+    """English locale binding for the shared markdown analyzer."""
 
     def __init__(self):
-        self.violations = []
+        super().__init__(MD_MSGS)
 
-    def analyze(self, lines):
-        """Run all markdown structure checks."""
-        self.check_heading_hierarchy(lines)
-        self.check_section_lengths(lines)
-        self.check_code_blocks(lines)
-        self.check_list_abuse(lines)
-        return self.violations
 
-    def check_heading_hierarchy(self, lines):
-        """Check that heading levels don't skip (e.g., H1 -> H3)."""
-        prev_level = 0
-        for i, line in enumerate(lines, 1):
-            if line.startswith("#"):
-                level = len(line.split()[0])
-                if prev_level > 0 and level > prev_level + 1:
-                    self.violations.append(
-                        {
-                            "rule": "md_heading_skip",
-                            "desc": f"Heading level jumps from H{prev_level} to H{level}",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
-                prev_level = level
+class CodeCommentAnalyzer(_CodeCommentAnalyzer):
+    """English locale binding for the shared code-comment analyzer."""
 
-    def check_section_lengths(self, lines):
-        """Check for sections that are too long (>30 lines) or too short (<2 lines)."""
-        section_start = 0
-        section_heading = None
-
-        for i, line in enumerate(lines, 1):
-            if line.startswith("#"):
-                # Check previous section
-                if section_heading and section_start > 0:
-                    length = i - section_start - 1
-                    if length > 30:
-                        self.violations.append(
-                            {
-                                "rule": "md_section_too_long",
-                                "desc": f"Section has {length} lines (max 30)",
-                                "line": section_start,
-                                "text": section_heading.strip()[:60],
-                            }
-                        )
-                    elif length < 2 and length > 0:
-                        self.violations.append(
-                            {
-                                "rule": "md_section_too_short",
-                                "desc": f"Section has only {length} line(s)",
-                                "line": section_start,
-                                "text": section_heading.strip()[:60],
-                            }
-                        )
-
-                section_start = i
-                section_heading = line
-
-        # Check last section
-        if section_heading and section_start > 0:
-            length = len(lines) - section_start
-            if length > 30:
-                self.violations.append(
-                    {
-                        "rule": "md_section_too_long",
-                        "desc": f"Final section has {length} lines (max 30)",
-                        "line": section_start,
-                        "text": section_heading.strip()[:60],
-                    }
-                )
-
-    def check_code_blocks(self, lines):
-        """Check that code blocks specify language."""
-        in_code_block = False
-
-        for i, line in enumerate(lines, 1):
-            if line.strip().startswith("\x60\x60\x60"):  # Use hex for backticks
-                if not in_code_block:
-                    # Opening fence
-                    in_code_block = True
-                    # Check if language is specified
-                    fence = line.strip()
-                    if len(fence) == 3 or fence.endswith(" "):
-                        self.violations.append(
-                            {
-                                "rule": "md_code_no_lang",
-                                "desc": "Code block without language specification",
-                                "line": i,
-                                "text": line.strip(),
-                            }
-                        )
-                else:
-                    # Closing fence
-                    in_code_block = False
-
-    def check_list_abuse(self, lines):
-        """Detect excessive list usage (>5 consecutive list items)."""
-        list_count = 0
-        list_start = 0
-
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            if stripped.startswith("-") or stripped.startswith("*") or stripped.startswith("+"):
-                if list_count == 0:
-                    list_start = i
-                list_count += 1
-            else:
-                if list_count > 5:
-                    self.violations.append(
-                        {
-                            "rule": "md_list_abuse",
-                            "desc": f"Long list with {list_count} items (consider prose or table)",
-                            "line": list_start,
-                            "text": "List starts here",
-                        }
-                    )
-                list_count = 0
-
-        # Check if document ends with long list
-        if list_count > 5:
-            self.violations.append(
-                {
-                    "rule": "md_list_abuse",
-                    "desc": f"Long list with {list_count} items at end (consider prose or table)",
-                    "line": list_start,
-                    "text": "List starts here",
-                }
-            )
+    def __init__(self):
+        super().__init__(CC_MSGS, OBVIOUS_PATTERNS, WHAT_PATTERNS)
 
 
 def check_markdown_structure(lines):
     """Run markdown structure analysis."""
     analyzer = MarkdownStructureAnalyzer()
     return analyzer.analyze(lines)
-
-
-# === CODE COMMENT ANALYSIS ===
-
-
-class CodeCommentAnalyzer:
-    """Analyzes code comments for quality issues."""
-
-    def __init__(self):
-        self.violations = []
-
-    def analyze(self, lines):
-        """Run all code comment checks."""
-        self.check_comment_density(lines)
-        self.check_obvious_comments(lines)
-        self.check_todo_in_comments(lines)
-        self.check_what_vs_why(lines)
-        return self.violations
-
-    def check_comment_density(self, lines):
-        """Check comment-to-code ratio."""
-        code_lines = 0
-        comment_lines = 0
-
-        for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            # Python comments
-            if stripped.startswith("#"):
-                comment_lines += 1
-            # C-style comments
-            elif stripped.startswith("//") or stripped.startswith("/*"):
-                comment_lines += 1
-            else:
-                code_lines += 1
-
-        if code_lines == 0:
-            return
-
-        ratio = comment_lines / code_lines
-
-        # Very low ratio (<5%) suggests no documentation
-        if ratio < 0.05 and code_lines > 20:
-            self.violations.append(
-                {
-                    "rule": "code_low_comment_ratio",
-                    "desc": f"Very low comment ratio ({ratio:.1%}) for {code_lines} code lines",
-                    "line": 0,
-                    "text": f"{comment_lines} comments, {code_lines} code",
-                }
-            )
-
-        # Very high ratio (>80%) suggests mostly comments
-        if ratio > 0.80 and comment_lines > 10:
-            self.violations.append(
-                {
-                    "rule": "code_high_comment_ratio",
-                    "desc": f"Very high comment ratio ({ratio:.1%})",
-                    "line": 0,
-                    "text": f"{comment_lines} comments, {code_lines} code",
-                }
-            )
-
-    def check_obvious_comments(self, lines):
-        """Detect comments that just restate the code."""
-        obvious_patterns = [
-            (r"#\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
-            (r"#\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
-            (r"#\s*check\s*if\s*$", "obvious: check if"),
-            (r"//\s*increment\s*(counter|variable|i|j|k)\s*$", "obvious: increment"),
-            (r"//\s*return\s*(the\s*)?(value|result)\s*$", "obvious: return"),
-        ]
-
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            for pattern, desc in obvious_patterns:
-                if re.search(pattern, stripped, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_obvious_comment",
-                            "desc": desc,
-                            "line": i,
-                            "text": stripped[:60],
-                        }
-                    )
-
-    def check_todo_in_comments(self, lines):
-        """Detect TODO comments that should be tracked differently."""
-        todo_patterns = [
-            r"#\s*TODO\b",
-            r"#\s*FIXME\b",
-            r"//\s*TODO\b",
-            r"//\s*FIXME\b",
-        ]
-
-        for i, line in enumerate(lines, 1):
-            for pattern in todo_patterns:
-                if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_todo_comment",
-                            "desc": "TODO in comment (track in issue system instead)",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
-
-    def check_what_vs_why(self, lines):
-        """Detect comments that explain WHAT instead of WHY."""
-        what_patterns = [
-            r"#\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
-            r"#\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
-            r"//\s*(this\s+)?(function|method|loop)\s+(does|returns|checks)",
-            r"//\s*(this\s+)?(variable|field)\s+(holds|stores|contains)",
-        ]
-
-        for i, line in enumerate(lines, 1):
-            for pattern in what_patterns:
-                if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_what_not_why",
-                            "desc": "Comment explains WHAT, not WHY",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
 
 
 def check_code_comments(lines):

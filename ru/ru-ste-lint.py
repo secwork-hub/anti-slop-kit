@@ -34,6 +34,18 @@ import os
 import re
 import sys
 
+try:  # package layout (tests, harness) or a run from the repo root
+    from tools.aslint.doc_checks import (
+        CodeCommentAnalyzer as _CodeCommentAnalyzer,
+        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+    )
+except ImportError:  # direct script run: the repo root is not on sys.path yet
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from tools.aslint.doc_checks import (  # type: ignore[no-redef]
+        CodeCommentAnalyzer as _CodeCommentAnalyzer,
+        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+    )
+
 # rulepack identity: what these rules are, and what they were tuned against.
 # calibrated = date this pack last changed; bump version with every rule change.
 RULEPACK = {
@@ -980,244 +992,72 @@ if __name__ == "__main__":
 
 # === АНАЛИЗ СТРУКТУРЫ MARKDOWN ===
 
+# === MARKDOWN STRUCTURE AND CODE COMMENT CHECKS (shared engine) ===
+# The engine lives in tools/aslint/doc_checks.py (W5.3); this file keeps
+# the Russian messages and patterns as data. The zero-argument
+# constructors are part of the tested API, hence the thin subclasses.
 
-class MarkdownStructureAnalyzer:
+MD_MSGS = {
+    "heading_jump": "Заголовок прыгает с H{prev_level} на H{level}",
+    "section_long": "Раздел содержит {length} строк (макс 30)",
+    "section_short": "Раздел содержит только {length} строку(и)",
+    "section_long_final": "Последний раздел содержит {length} строк (макс 30)",
+    "code_no_lang": "Блок кода без указания языка",
+    "long_list": "Длинный список из {list_count} элементов",
+    "long_list_end": "Длинный список из {list_count} элементов в конце",
+    "list_starts": "Список начинается здесь",
+}
+
+CC_MSGS = {
+    "low_ratio": "Очень низкое соотношение комментариев ({ratio:.1%})",
+    "high_ratio": "Очень высокое соотношение комментариев ({ratio:.1%})",
+    "ratio_text": "{comment_lines} комментариев, {code_lines} кода",
+    "todo": "TODO в комментарии (отслеживайте в issues)",
+    "what_not_why": "Комментарий объясняет ЧТО, а не ПОЧЕМУ",
+}
+
+OBVIOUS_PATTERNS = [
+    (
+        r"#\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
+        "очевидно: инкремент",
+    ),
+    (r"#\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
+    (
+        r"//\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
+        "очевидно: инкремент",
+    ),
+    (r"//\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
+]
+
+WHAT_PATTERNS = [
+    r"#\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
+    r"#\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
+    r"//\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
+    r"//\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
+]
+
+
+class MarkdownStructureAnalyzer(_MarkdownStructureAnalyzer):
+    """Russian locale binding for the shared markdown analyzer."""
+
     def __init__(self):
-        self.violations = []
+        super().__init__(MD_MSGS)
 
-    def analyze(self, lines):
-        self.check_heading_hierarchy(lines)
-        self.check_section_lengths(lines)
-        self.check_code_blocks(lines)
-        self.check_list_abuse(lines)
-        return self.violations
 
-    def check_heading_hierarchy(self, lines):
-        prev_level = 0
-        for i, line in enumerate(lines, 1):
-            if line.startswith("#"):
-                level = len(line.split()[0])
-                if prev_level > 0 and level > prev_level + 1:
-                    self.violations.append(
-                        {
-                            "rule": "md_heading_skip",
-                            "desc": f"Заголовок прыгает с H{prev_level} на H{level}",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
-                prev_level = level
+class CodeCommentAnalyzer(_CodeCommentAnalyzer):
+    """Russian locale binding for the shared code-comment analyzer."""
 
-    def check_section_lengths(self, lines):
-        section_start = 0
-        section_heading = None
-        for i, line in enumerate(lines, 1):
-            if line.startswith("#"):
-                if section_heading and section_start > 0:
-                    length = i - section_start - 1
-                    if length > 30:
-                        self.violations.append(
-                            {
-                                "rule": "md_section_too_long",
-                                "desc": f"Раздел содержит {length} строк (макс 30)",
-                                "line": section_start,
-                                "text": section_heading.strip()[:60],
-                            }
-                        )
-                    elif length < 2 and length > 0:
-                        self.violations.append(
-                            {
-                                "rule": "md_section_too_short",
-                                "desc": f"Раздел содержит только {length} строку(и)",
-                                "line": section_start,
-                                "text": section_heading.strip()[:60],
-                            }
-                        )
-                section_start = i
-                section_heading = line
-        if section_heading and section_start > 0:
-            length = len(lines) - section_start
-            if length > 30:
-                self.violations.append(
-                    {
-                        "rule": "md_section_too_long",
-                        "desc": f"Последний раздел содержит {length} строк (макс 30)",
-                        "line": section_start,
-                        "text": section_heading.strip()[:60],
-                    }
-                )
-
-    def check_code_blocks(self, lines):
-        in_code_block = False
-        for i, line in enumerate(lines, 1):
-            if line.strip().startswith("`" + "`" + "`"):
-                if not in_code_block:
-                    in_code_block = True
-                    fence = line.strip()
-                    if len(fence) == 3 or fence.endswith(" "):
-                        self.violations.append(
-                            {
-                                "rule": "md_code_no_lang",
-                                "desc": "Блок кода без указания языка",
-                                "line": i,
-                                "text": line.strip(),
-                            }
-                        )
-                else:
-                    in_code_block = False
-
-    def check_list_abuse(self, lines):
-        list_count = 0
-        list_start = 0
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            if stripped.startswith("-") or stripped.startswith("*") or stripped.startswith("+"):
-                if list_count == 0:
-                    list_start = i
-                list_count += 1
-            else:
-                if list_count > 5:
-                    self.violations.append(
-                        {
-                            "rule": "md_list_abuse",
-                            "desc": f"Длинный список из {list_count} элементов",
-                            "line": list_start,
-                            "text": "Список начинается здесь",
-                        }
-                    )
-                list_count = 0
-        if list_count > 5:
-            self.violations.append(
-                {
-                    "rule": "md_list_abuse",
-                    "desc": f"Длинный список из {list_count} элементов в конце",
-                    "line": list_start,
-                    "text": "Список начинается здесь",
-                }
-            )
+    def __init__(self):
+        super().__init__(CC_MSGS, OBVIOUS_PATTERNS, WHAT_PATTERNS)
 
 
 def check_markdown_structure(lines):
+    """Run markdown structure analysis."""
     analyzer = MarkdownStructureAnalyzer()
     return analyzer.analyze(lines)
 
 
-# === АНАЛИЗ КОММЕНТАРИЕВ В КОДЕ ===
-
-
-class CodeCommentAnalyzer:
-    def __init__(self):
-        self.violations = []
-
-    def analyze(self, lines):
-        self.check_comment_density(lines)
-        self.check_obvious_comments(lines)
-        self.check_todo_in_comments(lines)
-        self.check_what_vs_why(lines)
-        return self.violations
-
-    def check_comment_density(self, lines):
-        code_lines = 0
-        comment_lines = 0
-        for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if stripped.startswith("#"):
-                comment_lines += 1
-            elif stripped.startswith("//") or stripped.startswith("/*"):
-                comment_lines += 1
-            else:
-                code_lines += 1
-
-        if code_lines == 0:
-            return
-
-        ratio = comment_lines / code_lines
-        if ratio < 0.05 and code_lines > 20:
-            self.violations.append(
-                {
-                    "rule": "code_low_comment_ratio",
-                    "desc": f"Очень низкое соотношение комментариев ({ratio:.1%})",
-                    "line": 0,
-                    "text": f"{comment_lines} комментариев, {code_lines} кода",
-                }
-            )
-        if ratio > 0.80 and comment_lines > 10:
-            self.violations.append(
-                {
-                    "rule": "code_high_comment_ratio",
-                    "desc": f"Очень высокое соотношение комментариев ({ratio:.1%})",
-                    "line": 0,
-                    "text": f"{comment_lines} комментариев, {code_lines} кода",
-                }
-            )
-
-    def check_obvious_comments(self, lines):
-        obvious_patterns = [
-            (
-                r"#\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
-                "очевидно: инкремент",
-            ),
-            (r"#\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
-            (
-                r"//\s*инкремент\s*(счётчик\w*|счетчик\w*|переменн\w*|i|j|k)\s*$",
-                "очевидно: инкремент",
-            ),
-            (r"//\s*вернуть\s*(значение\w*|результат\w*)\s*$", "очевидно: вернуть"),
-        ]
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            for pattern, desc in obvious_patterns:
-                if re.search(pattern, stripped, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_obvious_comment",
-                            "desc": desc,
-                            "line": i,
-                            "text": stripped[:60],
-                        }
-                    )
-
-    def check_todo_in_comments(self, lines):
-        todo_patterns = [
-            r"#\s*TODO\b",
-            r"#\s*FIXME\b",
-            r"//\s*TODO\b",
-            r"//\s*FIXME\b",
-        ]
-        for i, line in enumerate(lines, 1):
-            for pattern in todo_patterns:
-                if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_todo_comment",
-                            "desc": "TODO в комментарии (отслеживайте в issues)",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
-
-    def check_what_vs_why(self, lines):
-        what_patterns = [
-            r"#\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
-            r"#\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
-            r"//\s*(эта\s+)?(функция|метод|цикл)\s+(делает|возвращает|проверяет)",
-            r"//\s*(эта\s+)?(переменн|поле)\s+(содержит|хранит)",
-        ]
-        for i, line in enumerate(lines, 1):
-            for pattern in what_patterns:
-                if re.search(pattern, line, re.IGNORECASE):
-                    self.violations.append(
-                        {
-                            "rule": "code_what_not_why",
-                            "desc": "Комментарий объясняет ЧТО, а не ПОЧЕМУ",
-                            "line": i,
-                            "text": line.strip()[:60],
-                        }
-                    )
-
-
 def check_code_comments(lines):
+    """Run code comment analysis."""
     analyzer = CodeCommentAnalyzer()
     return analyzer.analyze(lines)

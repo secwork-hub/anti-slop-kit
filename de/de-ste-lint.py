@@ -11,7 +11,6 @@ Usage:
     python3 de-ste-lint.py --max 5 docs/*.md
     cat draft.md | python3 de-ste-lint.py
     python3 de-ste-lint.py --json draft.md
-    python3 de-ste-lint.py --version           # rulepack id, version, target
     python3 de-ste-lint.py --explain draft.md
 
 Exit codes:
@@ -24,15 +23,6 @@ import glob
 import json
 import re
 import sys
-
-# rulepack identity: what these rules are, and what they were tuned against.
-# calibrated = date this pack last changed; bump version with every rule change.
-RULEPACK = {
-    "id": "de-ste",
-    "version": "2026.09",
-    "calibrated": "2026-09-05",
-    "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
-}
 
 # German-specific slop patterns
 BANNED = [
@@ -172,23 +162,10 @@ def lint_file(path):
     }
 
 
-def print_version(as_json=False):
-    """Rulepack version: what the rules were tuned against, and when."""
-    if as_json:
-        print(json.dumps({"rulepack": RULEPACK}, ensure_ascii=False, sort_keys=True))
-        return 0
-    print(f"rulepack: {RULEPACK['id']} {RULEPACK['version']}")
-    print(f"calibrated: {RULEPACK['calibrated']}")
-    print(f"target: {RULEPACK['target']}")
-    return 0
-
-
 def main(argv=None):
     """Main entry point."""
     if argv is None:
         argv = sys.argv[1:]
-    if "--version" in argv:
-        return print_version("--json" in argv)
     files = []
     max_score = None
     json_output = False

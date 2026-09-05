@@ -9,6 +9,7 @@ Usage:
     python3 es-ste-lint.py --max 5 docs/*.md
     cat draft.md | python3 es-ste-lint.py
     python3 es-ste-lint.py --json draft.md
+    python3 es-ste-lint.py --version           # rulepack id, version, target
     python3 es-ste-lint.py --explain draft.md      # per-line findings with fixes
     python3 es-ste-lint.py --breakdown draft.md    # slop vs cl components
     python3 es-ste-lint.py --only slop --max 2 draft.md
@@ -22,6 +23,15 @@ Exit codes:
 import json
 import re
 import sys
+
+# rulepack identity: what these rules are, and what they were tuned against.
+# calibrated = date this pack last changed; bump version with every rule change.
+RULEPACK = {
+    "id": "es-ste",
+    "version": "2026.09",
+    "calibrated": "2026-09-05",
+    "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
+}
 
 CLERICAL = [
     "a efectos de",
@@ -235,7 +245,21 @@ def _count_metric(result, only):
     return result["total"], result["total_per100w"], "per 100 words"
 
 
+def print_version(as_json=False):
+    """Rulepack version: what the rules were tuned against, and when."""
+    if as_json:
+        print(json.dumps({"rulepack": RULEPACK}, ensure_ascii=False, sort_keys=True))
+        return 0
+    print(f"rulepack: {RULEPACK['id']} {RULEPACK['version']}")
+    print(f"calibrated: {RULEPACK['calibrated']}")
+    print(f"target: {RULEPACK['target']}")
+    return 0
+
+
 def main(argv):
+    if "--version" in argv:
+        return print_version("--json" in argv)
+
     as_json, max_score = False, None
     explain, breakdown, only = False, False, None
     files = []

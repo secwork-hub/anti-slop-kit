@@ -11,6 +11,7 @@ Usage:
     python3 ste-lint.py --max 5 docs/*.md      # exit 1 if a file scores above 5
     cat draft.md | python3 ste-lint.py
     python3 ste-lint.py --json draft.md
+    python3 ste-lint.py --version           # rulepack id, version, target
     python3 ste-lint.py --explain draft.md     # per-line findings with fixes
     python3 ste-lint.py --excess draft.md      # advisory Kobak excess vocabulary, never in the score
     python3 ste-lint.py --format github --max 5 docs/*.md   # CI annotations
@@ -34,6 +35,15 @@ import json
 import os
 import re
 import sys
+
+# rulepack identity: what these rules are, and what they were tuned against.
+# calibrated = date this pack last changed; bump version with every rule change.
+RULEPACK = {
+    "id": "en-ste",
+    "version": "2026.09",
+    "calibrated": "2026-09-05",
+    "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
+}
 
 BANNED = [
     "utilize",
@@ -1295,7 +1305,21 @@ def run(
     return 1 if failed else 0
 
 
+def print_version(as_json=False):
+    """Rulepack version: what the rules were tuned against, and when."""
+    if as_json:
+        print(json.dumps({"rulepack": RULEPACK}, ensure_ascii=False, sort_keys=True))
+        return 0
+    print(f"rulepack: {RULEPACK['id']} {RULEPACK['version']}")
+    print(f"calibrated: {RULEPACK['calibrated']}")
+    print(f"target: {RULEPACK['target']}")
+    return 0
+
+
 def main(argv):
+    if "--version" in argv:
+        return print_version("--json" in argv)
+
     as_json, max_score, explain, fmt, files = False, None, False, "text", []
     breakdown, only, excess = False, None, False
     i = 0

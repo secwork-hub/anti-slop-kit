@@ -25,6 +25,7 @@ try:  # package import (tests, harness registry) or direct script run
         load_custom_rules,
         merge_findings,
     )
+    from tools.aslint.model_signatures import model_signatures
     from tools.aslint.prose_signals import prose_signals
 except ImportError:
     from common import detect_lang, emit, lint_text, run_linter
@@ -35,6 +36,7 @@ except ImportError:
         load_custom_rules,
         merge_findings,
     )
+    from model_signatures import model_signatures
     from prose_signals import prose_signals
 
 
@@ -52,6 +54,7 @@ def _slim(result):
         "longest_sentence_words",
         "findings",
         "prose_signals",
+        "model_signatures",
     )
     return {k: result[k] for k in keys if k in result}
 
@@ -94,7 +97,9 @@ def lint_file(path, lang=None, custom_rules=None):
         "lang": lang,
         "result": _slim(run_linter(lang, path)),
     }
-    result["result"]["prose_signals"] = prose_signals(text)
+    signals = prose_signals(text)
+    result["result"]["prose_signals"] = signals
+    result["result"]["model_signatures"] = model_signatures(text, prose=signals)
 
     # Apply custom rules if provided
     if custom_rules:
@@ -107,7 +112,9 @@ def lint_text_tool(text, lang=None, custom_rules=None):
     """Lint a string. Same shape as lint_file, path is '<text>'."""
     used, result = lint_text(text, lang)
     slim = _slim(result)
-    slim["prose_signals"] = prose_signals(text)
+    signals = prose_signals(text)
+    slim["prose_signals"] = signals
+    slim["model_signatures"] = model_signatures(text, prose=signals)
     final_result = {"ok": True, "tool": "lint_text", "path": "<text>", "lang": used, "result": slim}
 
     # Apply custom rules if provided

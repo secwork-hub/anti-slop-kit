@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -23,6 +24,11 @@ DEFAULT_CONFIG = {
     # the default path; a green check suite alone must not merge code.
     "target_pulls": [],
     "auto_merge_green_prs": False,
+    # Mirror PRs whose landing commit ("Land GitHub PR #N ...") is already
+    # on the default branch are closed with a pointer comment. This is
+    # housekeeping of finished work, not merging: the code is in main
+    # either way. Set to False to leave mirrors open.
+    "close_landed_mirror_prs": True,
     "max_new_issues_per_run": 5,
     "default_branch": None,
 }
@@ -592,6 +598,60 @@ def create_or_update_tracker(
     return create_issue(repo, token, title, body, ["autonomous"])
 
 
+LAND_COMMIT_RE = re.compile(r"Land GitHub PR #(\d+)")
+
+
+def close_landed_mirror_prs(
+    repo: str, token: str, branch: str, open_prs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Close mirror PRs whose canonical landing is already on the branch.
+
+    The canonical repository lands GitHub PRs with commits titled
+    "Land GitHub PR #N on canonical GitLab main"; the merge never
+    propagates back to the mirror, so the PR stays open after the work
+    is in. For every open PR whose number appears in such a landing
+    commit (last 100 commits on the branch): close it and leave a
+    comment pointing at the landing. PRs without a landing commit are
+    untouched, and a failed close is recorded, never fatal.
+    """
+    landed: set[int] = set()
+    commits = gh_api("GET", f"repos/{repo}/commits?sha={branch}&per_page=100", token)
+    if isinstance(commits, list):
+        for commit in commits:
+            if not isinstance(commit, dict):
+                continue
+            message = str((commit.get("commit") or {}).get("message") or "")
+            match = LAND_COMMIT_RE.search(message)
+            if match:
+                landed.add(int(match.group(1)))
+    closed: list[dict[str, Any]] = []
+    for pr in open_prs:
+        number = pr.get("number")
+        if not isinstance(number, int) or number not in landed:
+            continue
+        row: dict[str, Any] = {
+            "pr": number,
+            "state": "landed_mirror",
+            "classification": "landed",
+            "action": "closed",
+        }
+        try:
+            gh_api("PATCH", f"repos/{repo}/pulls/{number}", token, {"state": "closed"})
+            upsert_comment(
+                repo,
+                token,
+                number,
+                f"<!-- autonomous-mirror-close:{number} -->",
+                f"Closed automatically: PR #{number} was landed on the canonical "
+                f"`{branch}` (land commit references this PR). The mirror stayed "
+                "open because canonical merges do not propagate back.",
+            )
+        except ApiError:
+            row["action"] = "close_failed"
+        closed.append(row)
+    return closed
+
+
 def main() -> int:
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
@@ -615,6 +675,12 @@ def main() -> int:
         pr_result = process_pr(repo, token, int(pr_number), cfg, open_issues)
         if isinstance(pr_result, dict):
             pr_rows.append(pr_result)
+    open_prs: list[dict[str, Any]] = [
+        item for item in open_items if isinstance(item, dict) and "pull_request" in item
+    ]
+    closed_mirrors: list[dict[str, Any]] = []
+    if cfg.get("close_landed_mirror_prs", True) and open_prs:
+        closed_mirrors = close_landed_mirror_prs(repo, token, branch, open_prs)
     missing = missing_infrastructure(repo, token, branch)
     created_issues = create_infra_issues(
         repo, token, missing, open_issues, branch, int(cfg.get("max_new_issues_per_run", 5))
@@ -625,6 +691,7 @@ def main() -> int:
     result = {
         "tracker": tracker.get("html_url"),
         "target_prs": pr_rows,
+        "closed_mirrors": closed_mirrors,
         "created_issues": [issue.get("number") for issue in created_issues],
         "missing_infrastructure": [item["key"] for item in missing],
     }

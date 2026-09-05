@@ -177,7 +177,11 @@ smoke test, not a benchmark. `evals/` holds the harness for a real measurement
 across seven tasks per language and four prompt conditions. First live runs were
 executed on 2026-08-04 (EN 23/28 cells, RU 24/28, via a local OpenAI-compatible
 gateway); see `evals/README.md` for the setup and scores. No number on this page
-comes from it yet.
+comes from it yet. A separate lane scores the detection side:
+`evals/detection_benchmark.py` runs every kit signal over a labeled AI/human
+corpus (public eras via the fetchers in `scripts/`, the current generation via
+`scripts/corpus_from_evals_run.py` on top of a `run.py` run); the measured
+tables are in `RESULTS.md`, under the era ladder.
 
 ## Russian is a first-class citizen
 

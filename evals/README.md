@@ -113,6 +113,29 @@ property of the kit.
 - Check task-level results, not only the mean. In the source study the skill
   made one task of six worse.
 
+## Detection benchmark
+
+`evals/detection_benchmark.py` measures how well each kit signal separates
+AI-generated text from human text: AUROC, detection rate at a <=10%
+false-positive budget (actual FPR shown), per-class means, per-signal
+coverage. Measured tables live in `RESULTS.md` ("the era ladder").
+
+```sh
+python3 scripts/fetch_hc3_corpus.py --out corpus-hc3.jsonl          # GPT-3.5-era
+python3 scripts/fetch_defactify_corpus.py --out corpus-gpt4o.jsonl  # GPT-4o-era
+python3 evals/detection_benchmark.py --corpus corpus-gpt4o.jsonl
+```
+
+Corpora are fetched, never committed (license terms). No public labeled
+corpus exists for the current model generation - generate one with `run.py`
+above and adapt it:
+
+```sh
+python3 scripts/corpus_from_evals_run.py --run evals/runs/<stamp> \
+    --human-dir path/to/human/docs --out corpus-current.jsonl
+python3 evals/detection_benchmark.py --corpus corpus-current.jsonl
+```
+
 ## Task en-07: System Prompt
 
 Added 2026-08-05. Tests prompt quality for CI/CD code review agents. It scores

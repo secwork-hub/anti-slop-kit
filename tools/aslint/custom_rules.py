@@ -15,10 +15,12 @@ YAML format:
         category: custom_jargon
 """
 
+from __future__ import annotations
+
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class CustomRulesError(Exception):
@@ -27,7 +29,7 @@ class CustomRulesError(Exception):
     pass
 
 
-def load_yaml_file(path: str) -> Dict[str, Any]:
+def load_yaml_file(path: str) -> dict[str, Any]:
     """Load and parse a YAML file."""
     try:
         with open(path, encoding="utf-8") as f:
@@ -38,9 +40,9 @@ def load_yaml_file(path: str) -> Dict[str, Any]:
     return _parse_yaml(content, path)
 
 
-def _parse_yaml(content: str, path: str) -> Dict[str, Any]:
+def _parse_yaml(content: str, path: str) -> dict[str, Any]:
     """Parse YAML content into a dictionary."""
-    result = {}
+    result: dict[str, Any] = {}
     lines = content.split("\n")
     i = 0
 
@@ -61,7 +63,7 @@ def _parse_yaml(content: str, path: str) -> Dict[str, Any]:
                 result[key] = _parse_value(value)
             else:
                 i += 1
-                nested_lines = []
+                nested_lines: list[str] = []
                 while i < len(lines) and (not lines[i].strip() or lines[i].startswith("  ")):
                     nested_lines.append(lines[i])
                     i += 1
@@ -101,10 +103,10 @@ def _parse_value(value: str) -> Any:
     return value
 
 
-def _parse_list(lines: List[str]) -> List[Dict[str, Any]]:
+def _parse_list(lines: list[str]) -> list[dict[str, Any]]:
     """Parse a YAML list."""
-    result = []
-    current_item = {}
+    result: list[dict[str, Any]] = []
+    current_item: dict[str, Any] = {}
 
     for line in lines:
         stripped = line.strip()
@@ -130,9 +132,9 @@ def _parse_list(lines: List[str]) -> List[Dict[str, Any]]:
     return result
 
 
-def _parse_dict(lines: List[str]) -> Dict[str, Any]:
+def _parse_dict(lines: list[str]) -> dict[str, Any]:
     """Parse a YAML dictionary."""
-    result = {}
+    result: dict[str, Any] = {}
     for line in lines:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -143,7 +145,7 @@ def _parse_dict(lines: List[str]) -> Dict[str, Any]:
     return result
 
 
-def validate_rules(rules_data: Dict[str, Any], path: str) -> List[Dict[str, Any]]:
+def validate_rules(rules_data: dict[str, Any], path: str) -> list[dict[str, Any]]:
     """Validate custom rules and return list of rule objects."""
     if "rules" not in rules_data:
         raise CustomRulesError(f"{path}: missing 'rules' key")
@@ -152,7 +154,7 @@ def validate_rules(rules_data: Dict[str, Any], path: str) -> List[Dict[str, Any]
     if not isinstance(rules_list, list):
         raise CustomRulesError(f"{path}: 'rules' must be a list")
 
-    validated = []
+    validated: list[dict[str, Any]] = []
     for i, rule in enumerate(rules_list):
         if not isinstance(rule, dict):
             raise CustomRulesError(f"{path}: rule {i} must be a dictionary")
@@ -182,9 +184,9 @@ def validate_rules(rules_data: Dict[str, Any], path: str) -> List[Dict[str, Any]
     return validated
 
 
-def load_custom_rules(paths: List[str]) -> List[Dict[str, Any]]:
+def load_custom_rules(paths: list[str]) -> list[dict[str, Any]]:
     """Load custom rules from multiple YAML files."""
-    all_rules = []
+    all_rules: list[dict[str, Any]] = []
 
     for path in paths:
         if not os.path.exists(path):
@@ -197,9 +199,9 @@ def load_custom_rules(paths: List[str]) -> List[Dict[str, Any]]:
     return all_rules
 
 
-def apply_custom_rules(text: str, rules: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def apply_custom_rules(text: str, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Apply custom rules to text and return findings."""
-    findings = []
+    findings: list[dict[str, Any]] = []
     lines = text.split("\n")
 
     for rule in rules:
@@ -225,9 +227,9 @@ def apply_custom_rules(text: str, rules: List[Dict[str, Any]]) -> List[Dict[str,
     return findings
 
 
-def find_custom_rules_files(search_paths: Optional[List[str]] = None) -> List[str]:
+def find_custom_rules_files(search_paths: list[str] | None = None) -> list[str]:
     """Find custom rules files in standard locations."""
-    found = []
+    found: list[str] = []
 
     project_rules = Path(".anti-slop/rules.yaml")
     if project_rules.exists():
@@ -246,8 +248,8 @@ def find_custom_rules_files(search_paths: Optional[List[str]] = None) -> List[st
 
 
 def merge_findings(
-    builtin_findings: List[Dict[str, Any]], custom_findings: List[Dict[str, Any]]
-) -> List[Dict[str, Any]]:
+    builtin_findings: list[dict[str, Any]], custom_findings: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """Merge built-in and custom findings, sorting by line and column."""
     all_findings = builtin_findings + custom_findings
     all_findings.sort(key=lambda f: (f.get("line", 0), f.get("column", 0)))

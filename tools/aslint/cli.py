@@ -11,31 +11,34 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from typing import Any
 
 from . import lint_tool, rewrite_tool, transmit_check
 from .common import LINTERS  # one source of truth for the linter list
 
 
-def _rulepacks():
+def _rulepacks() -> dict[str, dict[str, Any]]:
     """RULEPACK from each language linter, keyed by pack id.
 
     Iterates common.LINTERS so a sixth language shows up in --version
     the moment it is registered there. Linters that are not on disk
     (a non-editable wheel ships only the tools package) are skipped.
     """
-    packs = {}
+    packs: dict[str, dict[str, Any]] = {}
     for linter_path in LINTERS.values():
         if not linter_path.exists():
             continue
         name = "rulepack_" + linter_path.stem.replace("-", "_")
         spec = importlib.util.spec_from_file_location(name, linter_path)
+        if spec is None or spec.loader is None:
+            continue
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         packs[module.RULEPACK["id"]] = module.RULEPACK
     return packs
 
 
-def _print_version(as_json):
+def _print_version(as_json: bool) -> int:
     """The kit version: every rulepack's id, version, calibration date,
     and target."""
     packs = _rulepacks()

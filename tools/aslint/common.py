@@ -12,6 +12,8 @@ Contract for every tool in this directory:
 Stdlib only, like the rest of the kit.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 LINTERS = {
@@ -35,12 +38,12 @@ IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 URL_RE = re.compile(r"https?://[^\s)>\"']+")
 
 
-def detect_lang(text):
+def detect_lang(text: str) -> str:
     """Pick the linter by script. Any Cyrillic block routes to ru."""
     return "ru" if CYRILLIC_RE.search(text) else "en"
 
 
-def run_linter(lang, path):
+def run_linter(lang: str, path: str) -> Any:
     """Run one linter on one file, return its parsed --json payload.
 
     The wrappers never pass --max, so the linter exits 0 here. A
@@ -62,7 +65,7 @@ def run_linter(lang, path):
     return next(iter(payload.values()))
 
 
-def lint_text(text, lang=None):
+def lint_text(text: str, lang: str | None = None) -> tuple[str, Any]:
     """Lint a string. Returns (lang, result).
 
     The linter reads files, so the text goes through a temp file.
@@ -81,7 +84,7 @@ def lint_text(text, lang=None):
         os.unlink(tmp)
 
 
-def fidelity_tokens(text):
+def fidelity_tokens(text: str) -> dict[str, list[str]]:
     """Extract the bits that must survive any rewrite or hop.
 
     A lost token from any of these groups is information loss, not
@@ -99,7 +102,7 @@ def fidelity_tokens(text):
     return {"numbers": numbers, "identifiers": identifiers, "urls": sorted(urls)}
 
 
-def lost_tokens(source, transmitted):
+def lost_tokens(source: str, transmitted: str) -> dict[str, list[str]]:
     """Diff the fidelity groups. Returns groups -> missing list."""
     src = fidelity_tokens(source)
     dst = fidelity_tokens(transmitted)
@@ -109,6 +112,6 @@ def lost_tokens(source, transmitted):
     }
 
 
-def emit(obj):
+def emit(obj: object) -> None:
     """The one way every tool in this directory writes its output."""
     print(json.dumps(obj, ensure_ascii=False, indent=2))

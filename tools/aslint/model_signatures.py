@@ -17,7 +17,10 @@ Claude 4.x (qualifier stacks, meta-commentary, both-sidesism, even
 rhythm) - the most formalizable set in the signature doc.
 """
 
+from __future__ import annotations
+
 import re
+from typing import Any
 
 try:  # package import (tests, harness registry) or direct script run
     from tools.aslint.prose_signals import (
@@ -26,7 +29,11 @@ try:  # package import (tests, harness registry) or direct script run
         prose_signals,
     )
 except ImportError:
-    from prose_signals import UNIFORM_RHYTHM_AT, _sentences, prose_signals
+    from prose_signals import (  # type: ignore[no-redef]
+        UNIFORM_RHYTHM_AT,
+        _sentences,
+        prose_signals,
+    )
 
 # --- Claude 4.x lexical material (community-reported, 2026-08-28) ---
 # concession hedges stacked before the verb; disjoint from META_COMMENTARY
@@ -80,7 +87,7 @@ BOTH_SIDES = (
 # matched pattern count at which a profile verdict flips to "consistent"
 CONSISTENT_AT = 3
 
-PROFILES = {
+PROFILES: dict[str, dict[str, Any]] = {
     "claude-4": {
         "label": "Claude 4.x",
         "calibrated": "2026-08-28",
@@ -138,9 +145,9 @@ _BOTH_SIDES_RE = re.compile(
 )
 
 
-def qualifier_stack_sentences(text):
+def qualifier_stack_sentences(text: str) -> list[str]:
     """Sentences carrying >= 2 distinct concession hedges each."""
-    out = []
+    out: list[str] = []
     for sent in _sentences(text):
         found = {m.group(0).lower() for m in _QUALIFIER_RE.finditer(sent)}
         if len(found) >= 2:
@@ -148,17 +155,19 @@ def qualifier_stack_sentences(text):
     return out
 
 
-def meta_commentary_hits(text):
+def meta_commentary_hits(text: str) -> list[str]:
     """Occurrences of narrator meta-commentary phrases."""
     return [m.group(0).lower() for m in _META_RE.finditer(text)]
 
 
-def both_sides_markers(text):
+def both_sides_markers(text: str) -> list[str]:
     """Distinct both-sides / non-committal markers present."""
     return sorted({m.group(0).lower() for m in _BOTH_SIDES_RE.finditer(text)})
 
 
-def _pattern_report(pattern, text, prose):
+def _pattern_report(
+    pattern: dict[str, Any], text: str, prose: dict[str, Any] | None
+) -> tuple[int | float, bool, dict[str, Any]]:
     """Measure one pattern; return (count, matched, extra)."""
     pid = pattern["id"]
     if pid == "qualifier_stack":
@@ -179,7 +188,9 @@ def _pattern_report(pattern, text, prose):
     raise ValueError(f"unknown pattern id: {pid}")
 
 
-def profile_report(text, profile_id="claude-4", prose=None):
+def profile_report(
+    text: str, profile_id: str = "claude-4", prose: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Measure one profile against the text.
 
     Returns {"profile", "label", "calibrated", "patterns", "matched",
@@ -189,7 +200,7 @@ def profile_report(text, profile_id="claude-4", prose=None):
     if profile_id not in PROFILES:
         raise ValueError(f"unknown profile: {profile_id}")
     spec = PROFILES[profile_id]
-    patterns = {}
+    patterns: dict[str, Any] = {}
     matched = 0
     for pattern in spec["patterns"]:
         count, hit, extra = _pattern_report(pattern, text, prose)
@@ -214,7 +225,9 @@ def profile_report(text, profile_id="claude-4", prose=None):
     }
 
 
-def model_signatures(text, profile_ids=None, prose=None):
+def model_signatures(
+    text: str, profile_ids: list[str] | None = None, prose: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Measure all (or the given) profiles; advisory, never in totals."""
     ids = profile_ids or sorted(PROFILES)
     return {pid: profile_report(text, pid, prose) for pid in ids}

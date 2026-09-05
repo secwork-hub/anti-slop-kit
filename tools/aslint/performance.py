@@ -4,6 +4,8 @@ Provides caching, parallelization, and other performance enhancements.
 Part of issue #24: Optimize linter performance for large documents.
 """
 
+from __future__ import annotations
+
 import concurrent.futures
 import hashlib
 import re
@@ -11,7 +13,7 @@ from functools import lru_cache
 from multiprocessing import cpu_count
 from pathlib import Path
 from re import Pattern
-from typing import Any, Dict
+from typing import Any, Callable
 
 
 class RegexCache:
@@ -21,10 +23,10 @@ class RegexCache:
     is compiled only once per process lifetime.
     """
 
-    _cache: Dict[str, Pattern] = {}
+    _cache: dict[str, Pattern[str]] = {}
 
     @classmethod
-    def compile(cls, pattern: str, flags: int = 0) -> Pattern:
+    def compile(cls, pattern: str, flags: int = 0) -> Pattern[str]:
         """Compile and cache a regex pattern.
 
         Args:
@@ -42,7 +44,7 @@ class RegexCache:
         return cls._cache[cache_key]
 
     @classmethod
-    def clear(cls):
+    def clear(cls) -> None:
         """Clear the pattern cache."""
         cls._cache.clear()
 
@@ -65,7 +67,9 @@ def cached_file_hash(file_path: str) -> str:
     return hashlib.md5(content).hexdigest()
 
 
-def parallel_lint_files(file_paths: list, lint_func: callable, max_workers: int = None) -> dict:
+def parallel_lint_files(
+    file_paths: list[str], lint_func: Callable[[str], Any], max_workers: int | None = None
+) -> dict[str, Any]:
     """Lint multiple files in parallel using ThreadPoolExecutor.
 
     Args:
@@ -81,10 +85,12 @@ def parallel_lint_files(file_paths: list, lint_func: callable, max_workers: int 
     if max_workers is None:
         max_workers = min(cpu_count(), len(file_paths))
 
-    results = {}
+    results: dict[str, Any] = {}
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-        future_to_path = {executor.submit(lint_func, path): path for path in file_paths}
+        future_to_path: dict[concurrent.futures.Future[Any], str] = {
+            executor.submit(lint_func, path): path for path in file_paths
+        }
 
         for future in concurrent.futures.as_completed(future_to_path):
             path = future_to_path[future]
@@ -100,17 +106,17 @@ def parallel_lint_files(file_paths: list, lint_func: callable, max_workers: int 
 class PerformanceMetrics:
     """Track and report performance metrics."""
 
-    def __init__(self):
-        self.metrics = {}
-        self._start_times = {}
+    def __init__(self) -> None:
+        self.metrics: dict[str, Any] = {}
+        self._start_times: dict[str, float] = {}
 
-    def start_timer(self, name: str):
+    def start_timer(self, name: str) -> None:
         """Start timing an operation."""
         import time
 
         self._start_times[name] = time.perf_counter()
 
-    def stop_timer(self, name: str):
+    def stop_timer(self, name: str) -> None:
         """Stop timing an operation and record duration."""
         import time
 
@@ -119,19 +125,19 @@ class PerformanceMetrics:
             self.metrics[name] = elapsed
             del self._start_times[name]
 
-    def increment(self, name: str, amount: int = 1):
+    def increment(self, name: str, amount: int = 1) -> None:
         """Increment a counter metric."""
         self.metrics[name] = self.metrics.get(name, 0) + amount
 
-    def record(self, name: str, value: Any):
+    def record(self, name: str, value: Any) -> None:
         """Record a metric value."""
         self.metrics[name] = value
 
-    def get_report(self) -> dict:
+    def get_report(self) -> dict[str, Any]:
         """Get all recorded metrics."""
         return self.metrics.copy()
 
-    def print_report(self):
+    def print_report(self) -> None:
         """Print a formatted performance report."""
         print("\nPerformance Metrics:")
         print("-" * 60)

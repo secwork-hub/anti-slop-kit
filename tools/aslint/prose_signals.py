@@ -13,9 +13,12 @@ Advisory only: values ride in the lint result under "prose_signals"
 and never add to the slop total or change the exit verdict.
 """
 
+from __future__ import annotations
+
 import math
 import re
 from collections import Counter
+from typing import Any
 
 WORD_RE = re.compile(r"\w+", re.UNICODE)
 FENCE_RE = re.compile(r"```.*?```", re.S)
@@ -47,7 +50,7 @@ TRICOLON_AT = 2
 NOT_BUT_AT = 2
 
 
-def _clean(text):
+def _clean(text: str) -> str:
     """Fences, inline code, and HTML comments out: they are not prose."""
     # fences before inline code: `[^`]*` would otherwise eat the first ```
     text = FENCE_RE.sub(" ", text)
@@ -58,11 +61,12 @@ def _clean(text):
     return text
 
 
-def _sentences(text):
+def _sentences(text: str) -> list[str]:
     text = _clean(text)
-    out, para = [], []
+    out: list[str] = []
+    para: list[str] = []
 
-    def flush():
+    def flush() -> None:
         if para:
             out.extend(p for p in SENTENCE_SPLIT_RE.split(" ".join(para)) if p.strip())
             para.clear()
@@ -78,7 +82,7 @@ def _sentences(text):
     return out
 
 
-def burstiness(sentence_lengths):
+def burstiness(sentence_lengths: list[int]) -> float | None:
     """1.0 = uniform rhythm (LLM-like), 0.0 = varied (human-like)."""
     if not sentence_lengths:
         return None
@@ -88,7 +92,7 @@ def burstiness(sentence_lengths):
     return round(1.0 - min(cv / 0.75, 1.0), 3)
 
 
-def starter_repetition(heads):
+def starter_repetition(heads: list[tuple[str, str]]) -> float | None:
     """Share of sentences whose first-two-word head repeats an earlier one."""
     if not heads:
         return None
@@ -97,7 +101,7 @@ def starter_repetition(heads):
     return round(repeats / len(heads), 3)
 
 
-def staccato_punchlines(sents):
+def staccato_punchlines(sents: list[str]) -> bool:
     """True when >= STACCATO_RUN_AT consecutive prose sentences of
     <= STACCATO_MAX_WORDS each share the same first word.
 
@@ -107,7 +111,7 @@ def staccato_punchlines(sents):
     status.") vary their first word and stay clean.
     """
     run = 0
-    prev_head = None
+    prev_head: str | None = None
     for s in sents:
         words = WORD_RE.findall(s)
         if len(words) and len(words) <= STACCATO_MAX_WORDS:
@@ -125,7 +129,7 @@ def staccato_punchlines(sents):
     return False
 
 
-def list_ratio(text):
+def list_ratio(text: str) -> float | None:
     """Share of list-item lines among non-empty lines; None when no lines.
 
     The science observation that LLM drafts lean on bullets: a document
@@ -138,7 +142,7 @@ def list_ratio(text):
     return round(items / len(lines), 3)
 
 
-def em_dash_per_1000w(text):
+def em_dash_per_1000w(text: str) -> float | None:
     """Em-dash count per 1000 words in cleaned text; None when wordless."""
     cleaned = _clean(text)
     words = len(WORD_RE.findall(cleaned))
@@ -147,17 +151,17 @@ def em_dash_per_1000w(text):
     return round(cleaned.count(EM_DASH) * 1000.0 / words, 3)
 
 
-def tricolon_count(sents):
+def tricolon_count(sents: list[str]) -> int:
     """ "X, Y, and Z" parallel triples; two in one text is a pattern."""
     return sum(len(TRICOLON_RE.findall(s)) for s in sents)
 
 
-def not_but_count(sents):
+def not_but_count(sents: list[str]) -> int:
     """ "not X, but Y" contrast frames; two in one text is a pattern."""
     return sum(len(NOT_BUT_RE.findall(s)) for s in sents)
 
 
-def prose_signals(text):
+def prose_signals(text: str) -> dict[str, Any]:
     """Return {"burstiness", "starter_repetition", "staccato_punchlines",
     "list_ratio", "em_dash_per_1000w", "tricolons", "not_but_contrasts",
     "advisories"}.

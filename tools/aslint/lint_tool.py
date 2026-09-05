@@ -13,8 +13,11 @@ or unreadable input. Language defaults to auto-detect per input
 Importable API: lint_file(path, lang=None), lint_text(text, lang=None).
 """
 
+from __future__ import annotations
+
 import pathlib
 import sys
+from typing import Any
 
 try:  # package import (tests, harness registry) or direct script run
     from tools.aslint.common import detect_lang, emit, lint_text, run_linter
@@ -28,19 +31,24 @@ try:  # package import (tests, harness registry) or direct script run
     from tools.aslint.model_signatures import model_signatures
     from tools.aslint.prose_signals import prose_signals
 except ImportError:
-    from common import detect_lang, emit, lint_text, run_linter
-    from custom_rules import (
+    from common import (  # type: ignore[no-redef]
+        detect_lang,
+        emit,
+        lint_text,
+        run_linter,
+    )
+    from custom_rules import (  # type: ignore[no-redef]
         CustomRulesError,
         apply_custom_rules,
         find_custom_rules_files,
         load_custom_rules,
         merge_findings,
     )
-    from model_signatures import model_signatures
-    from prose_signals import prose_signals
+    from model_signatures import model_signatures  # type: ignore[no-redef]
+    from prose_signals import prose_signals  # type: ignore[no-redef]
 
 
-def _slim(result):
+def _slim(result: dict[str, Any]) -> dict[str, Any]:
     """Keep the fields an agent acts on. Drop the sample excerpts."""
     keys = (
         "words",
@@ -59,7 +67,9 @@ def _slim(result):
     return {k: result[k] for k in keys if k in result}
 
 
-def _apply_custom_to_result(result, text, custom_rules):
+def _apply_custom_to_result(
+    result: dict[str, Any], text: str, custom_rules: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Apply custom rules and merge with built-in findings."""
     if not custom_rules:
         return result
@@ -85,12 +95,14 @@ def _apply_custom_to_result(result, text, custom_rules):
     return result
 
 
-def lint_file(path, lang=None, custom_rules=None):
+def lint_file(
+    path: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     """Lint one file. Returns the tool result dict."""
     text = pathlib.Path(path).read_text(encoding="utf-8")
     if lang is None:
         lang = detect_lang(text)
-    result = {
+    result: dict[str, Any] = {
         "ok": True,
         "tool": "lint_file",
         "path": str(path),
@@ -108,14 +120,22 @@ def lint_file(path, lang=None, custom_rules=None):
     return result
 
 
-def lint_text_tool(text, lang=None, custom_rules=None):
+def lint_text_tool(
+    text: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     """Lint a string. Same shape as lint_file, path is '<text>'."""
     used, result = lint_text(text, lang)
     slim = _slim(result)
     signals = prose_signals(text)
     slim["prose_signals"] = signals
     slim["model_signatures"] = model_signatures(text, prose=signals)
-    final_result = {"ok": True, "tool": "lint_text", "path": "<text>", "lang": used, "result": slim}
+    final_result: dict[str, Any] = {
+        "ok": True,
+        "tool": "lint_text",
+        "path": "<text>",
+        "lang": used,
+        "result": slim,
+    }
 
     # Apply custom rules if provided
     if custom_rules:
@@ -124,8 +144,11 @@ def lint_text_tool(text, lang=None, custom_rules=None):
     return final_result
 
 
-def main(argv):
-    lang, use_stdin, files, rules_paths = None, False, [], []
+def main(argv: list[str]) -> int:
+    lang: str | None = None
+    use_stdin = False
+    files: list[str] = []
+    rules_paths: list[str] = []
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -154,7 +177,7 @@ def main(argv):
         i += 1
 
     # Load custom rules if specified or auto-discover
-    custom_rules = None
+    custom_rules: list[dict[str, Any]] | None = None
     if rules_paths:
         try:
             custom_rules = load_custom_rules(rules_paths)
@@ -171,7 +194,7 @@ def main(argv):
                 emit({"ok": False, "tool": "lint", "error": f"custom rules error: {e}"})
                 return 2
 
-    results = []
+    results: list[dict[str, Any]] = []
     try:
         if use_stdin:
             results.append(lint_text_tool(sys.stdin.read(), lang, custom_rules))
@@ -185,7 +208,7 @@ def main(argv):
         return 2
 
     # Add custom rules info to output if used
-    output = {"ok": True, "tool": "lint", "results": results}
+    output: dict[str, Any] = {"ok": True, "tool": "lint", "results": results}
     if custom_rules:
         output["custom_rules_loaded"] = len(custom_rules)
 

@@ -348,13 +348,33 @@ Defactify, GPT-4o (long-form journalism):
 
 (corpus: corpus-defactify-gpt4o.jsonl, 400 texts; per-rule view of the en rulepack)
 
+MAGE, GPT-3.5-era scientific abstracts (continuations of abstract
+openings; machine texts carry the published 30-word human prefix):
+
+| rule | mean AI /100w | mean human /100w | AUROC | AI flagged | human flagged |
+|---|---|---|---|---|---|
+| `nominalization` | 5.137 | 5.23 | 0.493 | 97.9% | 100.0% |
+| `long_sentence(>20w)` | 2.41 | 2.308 | 0.534 | 98.9% | 97.9% |
+| `passive_voice` | 1.228 | 1.26 | 0.486 | 78.9% | 85.3% |
+| `long_paragraph(>6s)` | 0.315 | 0.334 | 0.461 | 62.1% | 64.2% |
+| `banned_word` | 0.194 | 0.216 | 0.468 | 23.2% | 31.6% |
+| `modal_hedge` | 0.266 | 0.192 | 0.546 | 31.6% | 21.1% |
+| `marketing_adjective` | 0.196 | 0.13 | 0.521 | 23.2% | 18.9% |
+| `contraction` | 0.218 | 0.123 | 0.522 | 21.1% | 16.8% |
+| `ing_main_verb` | 0.079 | 0.103 | 0.482 | 13.7% | 16.8% |
+| `semicolon` | 0.005 | 0.089 | 0.458 | 1.1% | 9.5% |
+| `ai_slop` | 0.011 | 0.006 | 0.505 | 2.1% | 1.1% |
+
+(corpus: corpus-mage-sci.jsonl, 190 texts; per-rule view of the en rulepack)
+
 Reading:
 
 - **No single rule is a usable boolean gate.** The most trigger-happy
-  rules flag 54-99.5% of human texts in their domain. The rulepack
-  earns its separation as a weighted sum (composite AUROC 0.731 on
-  HC3, 0.823 on GPT-4o), not as individual triggers; `--max` gates
-  the sum, never a rule.
+  rules flag 54-100% of human texts in their domain (nominalization
+  flags every single human abstract). The rulepack earns its
+  separation as a weighted sum (composite AUROC 0.731 on HC3, 0.823 on
+  GPT-4o - and 0.503 on abstracts), not as individual triggers;
+  `--max` gates the sum, never a rule.
 - **Structural rules encode register, not AI-ness.** Between Q&A and
   journalism they flip or die: long_paragraph 0.675 on Q&A -> 0.018 on
   NYT (nearly perfectly inverted - journalists write long paragraphs,
@@ -366,9 +386,19 @@ Reading:
   0.722, banned_word 0.711, ai_slop 0.694 - with human flag rates of
   5-21%. On GPT-3.5 Q&A the same lexical rules sit at 0.502-0.594:
   the era effect again, consistent with the tier-1/tier-2 story.
-- **Semicolons mark humans in Q&A** (0.442: ChatGPT answers almost
-  never use them, 0.4% flagged, humans 12%) - a rule can carry signal
-  in the opposite direction of its slop intent.
+- **The scientific register kills even the lexical layer.** On
+  abstracts every rule of the pack sits at 0.458-0.546: banned_word
+  is INVERTED (0.468 - human abstracts carry more banned words per
+  100 words than GPT-3.5 continuations), ai_slop is dead at 0.505.
+  The "stable layer" is register-stable, not universal. What does
+  survive this register is outside the rulepack: the kobak_tier2
+  signal (tier-2 style vocabulary - delve, crucial, showcase) holds
+  0.726 on the same corpus. The tier-2 vocabulary is the AI-tell;
+  the rulepack's lists overlap with academic diction itself.
+- **Semicolons mark humans in Q&A and in abstracts** (0.442 and 0.458:
+  ChatGPT and its continuations almost never use them - 0.4% and 1.1%
+  flagged, humans 12% and 9.5%) - a rule can carry signal in the
+  opposite direction of its slop intent.
 
 Reproduce (corpora are fetched, not committed):
 
@@ -379,6 +409,7 @@ python3 scripts/fetch_defactify_corpus.py --out corpus-gpt4o.jsonl --models GPT-
 python3 evals/detection_benchmark.py --corpus corpus-gpt4o.jsonl
 python3 scripts/fetch_mage_corpus.py --out corpus-mage-sci.jsonl
 python3 evals/detection_benchmark.py --corpus corpus-mage-sci.jsonl
+python3 evals/detection_benchmark.py --corpus corpus-mage-sci.jsonl --rules
 python3 evals/detection_benchmark.py --corpus corpus-gpt4o.jsonl --rules
 # current-generation models, with an API key:
 python3 evals/run.py --model gpt-6-astra --lang en

@@ -411,3 +411,81 @@ class RunAdapterTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual([r["label"] for r in rows], ["ai", "human"])
         self.assertEqual(rows[0]["model"], "gpt-test")
+
+
+class RulesModeTests(unittest.TestCase):
+    AI_SLOPPY = {
+        "id": "a1",
+        "label": "ai",
+        "text": (
+            "It is important to note that this guide delves into the realm of "
+            "machine learning and showcases significant improvements. "
+        )
+        * 3,
+    }
+    HUMAN_PLAIN = {
+        "id": "h1",
+        "label": "human",
+        "text": "I made coffee and walked the dog. The rain stopped by noon. " * 3,
+    }
+    HUMAN_RAMBLING = {
+        "id": "h2",
+        "label": "human",
+        "text": (
+            "When I finally got around to opening the letter that had been sitting "
+            "on the hall table since Tuesday next to the keys and the unpaid bills, "
+            "I realized that my plans for the afternoon would have to change. "
+        )
+        * 2,
+    }
+
+    def test_rule_counts_returns_per_rule_hits(self):
+        counts = bench.rule_counts(self.AI_SLOPPY["text"])
+        self.assertGreaterEqual(counts.get("banned_word", 0), 2)
+        self.assertIsInstance(counts, dict)
+
+    def test_rules_benchmark_separation_and_flag_rates(self):
+        results = bench.rules_benchmark([self.AI_SLOPPY, self.HUMAN_PLAIN])
+        by_rule = {r["rule"]: r for r in results}
+        self.assertIn("banned_word", by_rule)
+        bw = by_rule["banned_word"]
+        self.assertEqual(bw["ai_flag"], 1.0)
+        self.assertEqual(bw["human_flag"], 0.0)
+        self.assertEqual(bw["auc"], 1.0)
+        self.assertGreater(bw["mean_ai"], bw["mean_human"])
+
+    def test_rules_benchmark_sorts_worst_fp_offenders_first(self):
+        results = bench.rules_benchmark([self.AI_SLOPPY, self.HUMAN_RAMBLING, self.HUMAN_PLAIN])
+        self.assertTrue(results)
+        # the rambling human text trips long sentences; that rule burns
+        # the most humans, so it sorts first
+        self.assertEqual(results[0]["human_flag"], max(r["human_flag"] for r in results))
+
+    def test_rules_benchmark_empty_when_no_rule_fires(self):
+        results = bench.rules_benchmark(
+            [
+                {"id": "a1", "label": "ai", "text": "Fine. " * 20},
+                {"id": "h1", "label": "human", "text": "Okay. " * 20},
+            ]
+        )
+        # short plain sentences may still trip nothing; the contract is
+        # only that the result is a list and rendering does not explode
+        table = bench.render_rules_markdown(results, "none.jsonl", 2)
+        self.assertIn("| rule |", table)
+
+    def test_cli_rules_mode_writes_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "corpus.jsonl"
+            path.write_text(
+                "".join(
+                    json.dumps(r) + "\n"
+                    for r in [self.AI_SLOPPY, self.HUMAN_PLAIN, self.HUMAN_RAMBLING]
+                ),
+                encoding="utf-8",
+            )
+            out = pathlib.Path(tmp) / "rules.md"
+            self.assertEqual(bench.main(["--corpus", str(path), "--rules", "--out", str(out)]), 0)
+            text = out.read_text(encoding="utf-8")
+            self.assertIn("| rule |", text)
+            self.assertIn("human flagged", text)
+            self.assertIn("banned_word", text)

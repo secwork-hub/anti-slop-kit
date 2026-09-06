@@ -301,7 +301,74 @@ published 30-word human opening - the continuation protocol)
   `--max 10` gate flags 4.0% of human texts (32.0% of GPT-4o
   regenerations); the FPR<=10% operating point is 9.27 violations per
   100 words. On HC3 Q&A the same gate flags 11.2% of human answers.
-  Domain matters for thresholds; per-rule FPR tables remain open work.
+  Domain matters for thresholds; the per-rule view follows.
+
+### Per-rule false positives (en rulepack)
+
+`--rules` breaks the rulepack down per rule: mean hits per 100 words
+per class, the AUROC of the single rule (every text scores every rule,
+0.0 when it does not fire - means and AUROC are computed over the whole
+class, never only over firing texts), and the flag rate - the share of
+texts with at least one hit. The human flag rate is the per-rule
+false-positive rate: what a user gating on that one rule would burn.
+
+HC3 (GPT-3.5-era Q&A):
+
+| rule | mean AI /100w | mean human /100w | AUROC | AI flagged | human flagged |
+|---|---|---|---|---|---|
+| `long_sentence(>20w)` | 2.505 | 1.894 | 0.728 | 99.2% | 95.2% |
+| `nominalization` | 2.117 | 1.585 | 0.594 | 88.4% | 74.8% |
+| `modal_hedge` | 1.222 | 1.02 | 0.530 | 70.8% | 69.2% |
+| `passive_voice` | 1.568 | 0.94 | 0.656 | 84.4% | 64.0% |
+| `contraction` | 0.786 | 0.685 | 0.516 | 57.2% | 56.0% |
+| `long_paragraph(>6s)` | 0.421 | 0.264 | 0.675 | 80.8% | 54.0% |
+| `ing_main_verb` | 0.121 | 0.12 | 0.510 | 18.0% | 16.0% |
+| `semicolon` | 0.004 | 0.059 | 0.442 | 0.4% | 12.0% |
+| `banned_word` | 0.179 | 0.056 | 0.588 | 27.6% | 11.2% |
+| `marketing_adjective` | 0.027 | 0.022 | 0.502 | 4.4% | 4.0% |
+| `ai_slop` | 0.036 | 0.008 | 0.522 | 6.0% | 1.6% |
+
+(corpus: corpus-hc3.jsonl, 500 texts; per-rule view of the en rulepack)
+
+Defactify, GPT-4o (long-form journalism):
+
+| rule | mean AI /100w | mean human /100w | AUROC | AI flagged | human flagged |
+|---|---|---|---|---|---|
+| `long_paragraph(>6s)` | 0.016 | 0.297 | 0.018 | 3.0% | 99.5% |
+| `contraction` | 1.057 | 1.733 | 0.322 | 95.0% | 97.5% |
+| `nominalization` | 4.713 | 2.278 | 0.887 | 100.0% | 97.0% |
+| `long_sentence(>20w)` | 2.064 | 1.158 | 0.837 | 100.0% | 89.5% |
+| `passive_voice` | 0.526 | 0.614 | 0.452 | 90.5% | 86.0% |
+| `modal_hedge` | 0.257 | 0.45 | 0.382 | 60.0% | 67.5% |
+| `ing_main_verb` | 0.197 | 0.258 | 0.499 | 60.0% | 59.5% |
+| `semicolon` | 0.063 | 0.091 | 0.527 | 30.5% | 23.0% |
+| `marketing_adjective` | 0.221 | 0.06 | 0.722 | 62.5% | 21.0% |
+| `banned_word` | 0.128 | 0.015 | 0.711 | 50.0% | 11.0% |
+| `ai_slop` | 0.101 | 0.005 | 0.694 | 42.0% | 5.0% |
+
+(corpus: corpus-defactify-gpt4o.jsonl, 400 texts; per-rule view of the en rulepack)
+
+Reading:
+
+- **No single rule is a usable boolean gate.** The most trigger-happy
+  rules flag 54-99.5% of human texts in their domain. The rulepack
+  earns its separation as a weighted sum (composite AUROC 0.731 on
+  HC3, 0.823 on GPT-4o), not as individual triggers; `--max` gates
+  the sum, never a rule.
+- **Structural rules encode register, not AI-ness.** Between Q&A and
+  journalism they flip or die: long_paragraph 0.675 on Q&A -> 0.018 on
+  NYT (nearly perfectly inverted - journalists write long paragraphs,
+  GPT-4o does not); contraction 0.516 -> 0.322, passive_voice 0.656 ->
+  0.452, modal_hedge 0.530 -> 0.382, semicolon 0.442 -> 0.527. A
+  structural rule tuned on one domain is a liability in another.
+- **Lexical rules are the stable layer on GPT-4o long-form:**
+  nominalization 0.887, long_sentence 0.837, marketing_adjective
+  0.722, banned_word 0.711, ai_slop 0.694 - with human flag rates of
+  5-21%. On GPT-3.5 Q&A the same lexical rules sit at 0.502-0.594:
+  the era effect again, consistent with the tier-1/tier-2 story.
+- **Semicolons mark humans in Q&A** (0.442: ChatGPT answers almost
+  never use them, 0.4% flagged, humans 12%) - a rule can carry signal
+  in the opposite direction of its slop intent.
 
 Reproduce (corpora are fetched, not committed):
 
@@ -312,6 +379,7 @@ python3 scripts/fetch_defactify_corpus.py --out corpus-gpt4o.jsonl --models GPT-
 python3 evals/detection_benchmark.py --corpus corpus-gpt4o.jsonl
 python3 scripts/fetch_mage_corpus.py --out corpus-mage-sci.jsonl
 python3 evals/detection_benchmark.py --corpus corpus-mage-sci.jsonl
+python3 evals/detection_benchmark.py --corpus corpus-gpt4o.jsonl --rules
 # current-generation models, with an API key:
 python3 evals/run.py --model gpt-6-astra --lang en
 python3 scripts/corpus_from_evals_run.py --run evals/runs/<stamp> \

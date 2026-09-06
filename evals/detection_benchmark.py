@@ -185,6 +185,77 @@ def _mean(values):
     return round(sum(values) / len(values), 3) if values else None
 
 
+def rule_counts(text):
+    """Per-rule hit counts for one text: {rule id: n} (en rulepack)."""
+    counts = {}
+    for _line, rule, _match, _advice in _en.diagnostics(text):
+        counts[rule] = counts.get(rule, 0) + 1
+    return counts
+
+
+def rules_benchmark(rows):
+    """Per-rule separation and false-positive behavior of the en rulepack.
+
+    The signal table aggregates the whole rulepack; this breaks it down
+    per rule: mean hits/100w per class, AUROC of the single rule, and
+    the flag rate (share of texts with >= 1 hit) per class. The human
+    flag rate is the per-rule false-positive rate - what a user gating
+    on one rule alone would burn. Sorted worst FP offenders first.
+    """
+    texts = []
+    for row in rows:
+        words = _en.lint(row["text"])["words"]
+        texts.append((row["label"], words, rule_counts(row["text"])))
+    rules = sorted({rule for _label, _words, counts in texts for rule in counts})
+    n = {"ai": 0, "human": 0}
+    # every text scores every rule (0.0 when it does not fire): means and
+    # AUROC are computed over the whole class, not only over firing texts
+    per_rule = {rule: {"ai": [], "human": [], "ai_flag": 0, "human_flag": 0} for rule in rules}
+    for label, words, counts in texts:
+        n[label] += 1
+        for rule in rules:
+            count = counts.get(rule, 0)
+            slot = per_rule[rule]
+            slot[label].append(count * 100.0 / words if words else 0.0)
+            if count:
+                slot[label + "_flag"] += 1
+    results = []
+    for rule, slot in per_rule.items():
+        scores = slot["ai"] + slot["human"]
+        labels = [1] * len(slot["ai"]) + [0] * len(slot["human"])
+        results.append(
+            {
+                "rule": rule,
+                "mean_ai": _mean(slot["ai"]),
+                "mean_human": _mean(slot["human"]),
+                "auc": auroc(scores, labels),
+                "ai_flag": slot["ai_flag"] / n["ai"] if n["ai"] else None,
+                "human_flag": slot["human_flag"] / n["human"] if n["human"] else None,
+            }
+        )
+    results.sort(key=lambda r: (-(r["human_flag"] or 0), -(r["mean_human"] or 0)))
+    return results
+
+
+def render_rules_markdown(results, corpus_name, n_rows):
+    lines = [
+        "| rule | mean AI /100w | mean human /100w | AUROC | AI flagged | human flagged |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in results:
+        auc = "n/a" if r["auc"] is None else f"{r['auc']:.3f}"
+        ai_flag = "n/a" if r["ai_flag"] is None else f"{r['ai_flag']:.1%}"
+        human_flag = "n/a" if r["human_flag"] is None else f"{r['human_flag']:.1%}"
+        lines.append(
+            f"| `{r['rule']}` | {r['mean_ai']} | {r['mean_human']} | {auc} "
+            f"| {ai_flag} | {human_flag} |"
+        )
+    return (
+        "\n".join(lines)
+        + f"\n\n(corpus: {corpus_name}, {n_rows} texts; per-rule view of the en rulepack)\n"
+    )
+
+
 def load_corpus(path):
     """JSONL rows {"id", "label", "text"}; label ai | human."""
     rows = []
@@ -255,6 +326,11 @@ def main(argv=None):
     parser.add_argument("--corpus", required=True, help="JSONL with id/label/text rows")
     parser.add_argument("--out", default=None, help="write the markdown table here")
     parser.add_argument("--limit", type=int, default=None, help="cap texts per class")
+    parser.add_argument(
+        "--rules",
+        action="store_true",
+        help="per-rule breakdown of the en rulepack instead of per-signal",
+    )
     args = parser.parse_args(argv)
 
     rows = load_corpus(args.corpus)
@@ -273,8 +349,12 @@ def main(argv=None):
         print(f"corpus needs both classes, got {sorted(labels)}", file=sys.stderr)
         return 2
 
-    results = run_benchmark(rows)
-    table = render_markdown(results, pathlib.Path(args.corpus).name, len(rows))
+    if args.rules:
+        results = rules_benchmark(rows)
+        table = render_rules_markdown(results, pathlib.Path(args.corpus).name, len(rows))
+    else:
+        results = run_benchmark(rows)
+        table = render_markdown(results, pathlib.Path(args.corpus).name, len(rows))
     if args.out:
         pathlib.Path(args.out).write_text(table, encoding="utf-8")
     else:

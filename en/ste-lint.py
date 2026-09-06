@@ -31,22 +31,63 @@ so the linter must not import anything outside the standard library.
 """
 
 import glob
+import importlib.util
 import json
 import os
 import re
 import sys
+from typing import TYPE_CHECKING
 
-try:  # package layout (tests, harness) or a run from the repo root
+
+def _load_doc_checks():
+    """The shared markdown/code-comment engine, loaded shadow-safely.
+
+    The package import comes first (repo layout). But a consumer
+    monorepo can carry its own top-level `tools` package: `tools.aslint`
+    then resolves to theirs and dies, and the sys.modules cache makes a
+    plain sys.path retry useless. The fallback loads the engine by file
+    path - a flat sibling first (a vendored copy next to this file),
+    then the repo layout - without touching sys.path, so the consumer's
+    own imports are never poisoned back. A pre-seeded
+    sys.modules["anti_slop_doc_checks"] is honored as the shared copy.
+    """
+    try:
+        from tools.aslint import doc_checks
+    except ImportError:
+        doc_checks = None
+    if doc_checks is not None and hasattr(doc_checks, "MarkdownStructureAnalyzer"):
+        return doc_checks
+    shared = sys.modules.get("anti_slop_doc_checks")
+    if shared is not None:
+        return shared
+    here = os.path.dirname(os.path.abspath(__file__))
+    for candidate in (
+        os.path.join(here, "doc_checks.py"),
+        os.path.join(os.path.dirname(here), "tools", "aslint", "doc_checks.py"),
+    ):
+        if not os.path.isfile(candidate):
+            continue
+        spec = importlib.util.spec_from_file_location("anti_slop_doc_checks", candidate)
+        if spec is None or spec.loader is None:
+            continue
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["anti_slop_doc_checks"] = module
+        spec.loader.exec_module(module)
+        return module
+    raise ImportError("doc_checks.py not found beside the linter or under tools/aslint/")
+
+
+if TYPE_CHECKING:  # static checkers: the engine as a plain import
     from tools.aslint.doc_checks import (
-        CodeCommentAnalyzer as _CodeCommentAnalyzer,
-        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+        CodeCommentAnalyzer as _CodeCommentAnalyzerBase,
     )
-except ImportError:  # direct script run: the repo root is not on sys.path yet
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from tools.aslint.doc_checks import (  # type: ignore[no-redef]
-        CodeCommentAnalyzer as _CodeCommentAnalyzer,
-        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzer,
+    from tools.aslint.doc_checks import (
+        MarkdownStructureAnalyzer as _MarkdownStructureAnalyzerBase,
     )
+else:  # runtime: the shadow-safe load above
+    _doc_checks = _load_doc_checks()
+    _CodeCommentAnalyzerBase = _doc_checks.CodeCommentAnalyzer
+    _MarkdownStructureAnalyzerBase = _doc_checks.MarkdownStructureAnalyzer
 
 # rulepack identity: what these rules are, and what they were tuned against.
 # calibrated = date this pack last changed; bump version with every rule change.
@@ -1448,14 +1489,14 @@ WHAT_PATTERNS = [
 ]
 
 
-class MarkdownStructureAnalyzer(_MarkdownStructureAnalyzer):
+class MarkdownStructureAnalyzer(_MarkdownStructureAnalyzerBase):
     """English locale binding for the shared markdown analyzer."""
 
     def __init__(self):
         super().__init__(MD_MSGS)
 
 
-class CodeCommentAnalyzer(_CodeCommentAnalyzer):
+class CodeCommentAnalyzer(_CodeCommentAnalyzerBase):
     """English locale binding for the shared code-comment analyzer."""
 
     def __init__(self):

@@ -82,12 +82,9 @@ ignore = [
     "E501",  # line too long (handled by black)
 ]
 
-[tool.mypy]
-python_version = "3.9"
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = false
-
+# mypy configuration lives in mypy.ini - it takes precedence over any
+# [tool.mypy] block here, so the block that used to sit in this file was
+# dead config and was removed (one source of truth, no drift trap).
 
 # Coverage configuration
 [tool.coverage.run]

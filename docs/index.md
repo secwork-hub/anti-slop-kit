@@ -7,6 +7,8 @@ Welcome to the anti-slop-kit documentation.
 - [Usage Guide](USAGE.md) - How to use the tools
 - [Examples Walkthrough](EXAMPLES_WALKTHROUGH.md) - Step-by-step examples
 - [Architecture](Architecture.md) - System design overview
+- [ГОСТ Р 58049-2017 (УТР) Reference](gost-r-58049.md) - ru rulepack vs
+  the simplified technical Russian standard
 
 ## Tools Reference
 

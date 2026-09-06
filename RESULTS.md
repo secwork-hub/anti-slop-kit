@@ -168,7 +168,8 @@ reachable only by generating text, which is exactly what this kit's
 `evals/run.py` harness does against any OpenAI-compatible endpoint;
 `scripts/corpus_from_evals_run.py` turns such a run into a benchmark
 corpus. Corpora are measured, never committed (HC3 is CC BY-NC-SA;
-check Defactify's card).
+Defactify's card states no license as of 2026-09-06 - measurement
+only: fetched at run time, only aggregate statistics published).
 
 ### HC3, GPT-3.5-era (250 + 250 Q&A answers)
 

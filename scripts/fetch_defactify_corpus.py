@@ -3,8 +3,10 @@
 Defactify_Text_Dataset (Rajarshi-Roy-research, arXiv:2510.22874) pairs
 New York Times articles with regenerations by six 2024-era models
 (GPT-4o, Qwen-2-72B, Yi-Large, Gemma-2-9B, Mistral-7B, Llama-8B) - two
-eras fresher than HC3. Check the dataset card for its license terms;
-the corpus is for measurement, do not commit it to this repository.
+eras fresher than HC3. The dataset card states no license (verified
+2026-09-06: no license tag in the card metadata, no LICENSE file in
+the repository). The corpus is for measurement only: do not commit or
+redistribute it; publish aggregate statistics, never corpus texts.
 
 Deterministic: pages the datasets-server rows API in order, no
 randomness. Tokenizer artifacts ("<end_of_turn>") are stripped from

@@ -3,7 +3,7 @@
   "displayName": "Anti-Slop Kit",
   "description": "Detect and remove AI slop from technical prose with deterministic linters",
   "version": "1.0.0",
-  "publisher": "ameoblius-ai",
+  "publisher": "ameobius-ai",
   "engines": {
     "vscode": "^1.74.0"
   },
@@ -121,11 +121,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/ameoblius-ai/anti-slop-kit.git"
+    "url": "https://github.com/ameobius-ai/anti-slop-kit.git"
   },
   "bugs": {
-    "url": "https://github.com/ameoblius-ai/anti-slop-kit/issues"
+    "url": "https://github.com/ameobius-ai/anti-slop-kit/issues"
   },
-  "homepage": "https://github.com/ameoblius-ai/anti-slop-kit#readme",
+  "homepage": "https://github.com/ameobius-ai/anti-slop-kit#readme",
   "license": "MIT"
 }

@@ -20,7 +20,7 @@ please report it responsibly.
 
 Instead, please report them via:
 
-1. **GitHub Security Advisories**: Use the [Security tab](https://github.com/ameoblius-ai/anti-slop-kit/security/advisories) to create a private security advisory
+1. **GitHub Security Advisories**: Use the [Security tab](https://github.com/ameobius-ai/anti-slop-kit/security/advisories) to create a private security advisory
 2. **Email**: [INSERT SECURITY EMAIL]
 
 ### What to Include
@@ -70,4 +70,4 @@ When using this project:
 
 For security-related inquiries, please use the reporting methods above.
 
-For general questions, please use [GitHub Discussions](https://github.com/ameoblius-ai/anti-slop-kit/discussions).
+For general questions, please use [GitHub Discussions](https://github.com/ameobius-ai/anti-slop-kit/discussions).

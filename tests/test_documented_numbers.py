@@ -26,6 +26,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 DOC_FILES = ("README.md", "AGENTS.md", "CONTRIBUTING.md")
 EVALS_README = pathlib.Path("evals/README.md")
+# RESULTS.md carries a five-column sample table (words, violations, score,
+# longest) that the three-column SCORE_ROW does not match, so its numbers went
+# unchecked and the en/ru baseline scores rotted here first.
+RESULTS_FILE = "RESULTS.md"
 
 # "112 tests" in prose. The count belongs to the suite, not to a document.
 HARDCODED_COUNT = re.compile(r"\b\d+\s+tests\b")
@@ -33,6 +37,16 @@ HARDCODED_COUNT = re.compile(r"\b\d+\s+tests\b")
 # | `ru/samples/baseline.md` | 34.19 | 27 words |
 SCORE_ROW = re.compile(
     r"^\|\s*`((?:en|ru)/samples/[A-Za-z0-9_.-]+\.md)`\s*\|"
+    r"\s*([0-9]+(?:\.[0-9]+)?)\s*\|"
+    r"\s*([0-9]+)\s*words\s*\|"
+)
+
+# | `en/samples/baseline.md` | 157 | 47 | 29.94 | 49 words |
+# Words, Violations, Score, Longest sentence (RESULTS.md only).
+RESULTS_ROW = re.compile(
+    r"^\|\s*`((?:en|ru)/samples/[A-Za-z0-9_.-]+\.md)`\s*\|"
+    r"\s*([0-9]+)\s*\|"
+    r"\s*([0-9]+)\s*\|"
     r"\s*([0-9]+(?:\.[0-9]+)?)\s*\|"
     r"\s*([0-9]+)\s*words\s*\|"
 )
@@ -144,6 +158,56 @@ class SampleScores(unittest.TestCase):
             checked,
             4,
             "found %d score rows to check; the regex has stopped matching the " "tables" % checked,
+        )
+
+    def test_results_sample_table_matches_the_linters(self):
+        """RESULTS.md states five numbers per sample; check the four that rot.
+
+        The per-category Russian breakdown further down the file is corrected by
+        hand and deliberately not guarded: its display names (`long_sentence
+        (>20w)`) do not map cleanly onto the linter's --json keys, and the sample
+        total checked here already fails if the category counts drift out of sum.
+        ponytail: ceiling is a category row that is individually wrong while the
+        sum still matches; upgrade path is parsing --json violations and
+        normalizing whitespace in the display names.
+        """
+        checked = 0
+        for number, line in doc_lines(RESULTS_FILE):
+            row = RESULTS_ROW.match(line.strip())
+            if not row:
+                continue
+            sample, words, total, score, longest = row.groups()
+            actual = measure(sample)
+            self.assertEqual(
+                words,
+                actual["words"],
+                "%s:%d says %s has %s words; the linter says %s"
+                % (RESULTS_FILE, number, sample, words, actual["words"]),
+            )
+            self.assertEqual(
+                total,
+                actual["total"],
+                "%s:%d says %s has %s violations; the linter says %s"
+                % (RESULTS_FILE, number, sample, total, actual["total"]),
+            )
+            self.assertAlmostEqual(
+                float(score),
+                float(actual["per100w"]),
+                places=2,
+                msg="%s:%d says %s scores %s; the linter says %s"
+                % (RESULTS_FILE, number, sample, score, actual["per100w"]),
+            )
+            self.assertEqual(
+                longest,
+                actual["maxsent"],
+                "%s:%d says %s has a %s-word longest sentence; the linter says %s"
+                % (RESULTS_FILE, number, sample, longest, actual["maxsent"]),
+            )
+            checked += 1
+        self.assertGreaterEqual(
+            checked,
+            4,
+            "found %d RESULTS.md sample rows; the regex has stopped matching" % checked,
         )
 
 

@@ -22,7 +22,7 @@ changes.
 
 | File | Words | Violations | Score | Longest sentence |
 | --- | --- | --- | --- | --- |
-| `en/samples/baseline.md` | 157 | 52 | 33.12 | 49 words |
+| `en/samples/baseline.md` | 157 | 47 | 29.94 | 49 words |
 | `en/samples/ste.md` | 121 | 1 | 0.83 | 14 words |
 
 An earlier version of this file reported 32.48 for the baseline. That number
@@ -36,11 +36,16 @@ longer phrases the lists already carried. One span is one violation, so those
 three add nothing here. Before that rule was in place they would have been
 charged twice.
 
+The baseline then dropped from 33.12 to 29.94 when the technical-register
+allowlist for nominalization landed, the English mirror of the Russian fix in
+issue #33. Five nominalizations built on technical stems no longer count, so
+the violations fell from 52 to 47. The sample text was not touched.
+
 ## Russian
 
 | File | Words | Violations | Score | Longest sentence |
 | --- | --- | --- | --- | --- |
-| `ru/samples/baseline.md` | 117 | 40 | 34.19 | 27 words |
+| `ru/samples/baseline.md` | 117 | 39 | 33.33 | 27 words |
 | `ru/samples/utr.md` | 94 | 0 | 0.00 | 11 words |
 
 > These Russian numbers are **post-#34**: the technical-register allowlist
@@ -56,7 +61,7 @@ Baseline by category, per 100 words:
 
 | Category | Count | Per 100 words |
 | --- | --- | --- |
-| nominalization | 9 | 7.69 |
+| nominalization | 8 | 6.84 |
 | participle | 6 | 5.13 |
 | clerical | 8 | 6.84 |
 | marketing | 5 | 4.27 |

@@ -122,12 +122,12 @@ MIT License - see LICENSE file for details
 
 ## Related
 
-- Anti-Slop Kit Repository: https://github.com/ameoblius-ai/anti-slop-kit
+- Anti-Slop Kit Repository: https://github.com/ameobius-ai/anti-slop-kit
 - Custom Rules Documentation: ../docs/CUSTOM_RULES.md
 - CI/CD Integration Guide: ../docs/CICD_INTEGRATION.md
 - Usage Guide: ../docs/USAGE.md
 
 ## Support
 
-- Issues: https://github.com/ameoblius-ai/anti-slop-kit/issues
-- Discussions: https://github.com/ameoblius-ai/anti-slop-kit/discussions
+- Issues: https://github.com/ameobius-ai/anti-slop-kit/issues
+- Discussions: https://github.com/ameobius-ai/anti-slop-kit/discussions

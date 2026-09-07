@@ -37,9 +37,11 @@ format:
 	black tools/ evals/ harness/ hooks/ tests/ scripts/
 	ruff check --fix tools/ evals/ harness/ hooks/ tests/ scripts/
 
+# harness/ (SKILL.md) and hooks/ (shell hooks) have no .py; mypy aborts exit 2 on an
+# empty dir, unlike black/ruff above which tolerate them. Type the Python dirs only.
 typecheck:
 	@echo "Running mypy type checker..."
-	mypy tools/ evals/ harness/ hooks/
+	mypy tools/ evals/
 
 check:
 	@echo "Running full CI check..."

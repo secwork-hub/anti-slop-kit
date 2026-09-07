@@ -1,0 +1,47 @@
+# Canonical CI for anti-slop-kit (GitLab).
+#
+# Why this file exists: with no .gitlab-ci.yml, GitLab ran Auto DevOps on every
+# push -- six heavy jobs (secret_detection, semgrep-sast, container_scanning,
+# code_quality, test, build) that burned the Free-tier compute quota until each
+# one died with `ci_quota_exceeded`. A repo-level .gitlab-ci.yml takes
+# precedence over Auto DevOps, so this pipeline runs the *real* gate instead:
+# the same checks `scripts/check.sh` and `make typecheck` run locally.
+#
+# It mirrors the GitHub Actions intent (.github/workflows/ci.yml + mypy.yml),
+# deliberately collapsed to ONE job on ONE Python (3.11) to conserve minutes --
+# GitHub runs a 3.9/3.11/3.13 matrix. Widen `parallel:matrix` below once the
+# compute quota allows.
+
+workflow:
+  rules:
+    # Gate the default branch, merge requests, and version tags. Skipping bare
+    # feature-branch pushes avoids a second pipeline (and a second quota burn)
+    # when a branch already has an open merge request.
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+default:
+  image: python:3.11-slim
+  # Let a newer pipeline cancel this one if it is still running (mirrors the
+  # GitHub `concurrency: cancel-in-progress` setting; saves minutes).
+  interruptible: true
+  cache:
+    key:
+      files: [pyproject.toml]
+    paths: [.cache/pip]
+  before_script:
+    # Installs the package (so `import tools.aslint` resolves) plus the dev
+    # tooling the gate needs -- mypy for the type check. Same command the
+    # GitHub test job runs.
+    - pip install --cache-dir .cache/pip -e '.[dev]'
+
+gate:
+  script:
+    # The single gate: unit tests, compile check, control-char check, and the
+    # clean samples (en/ru/es/de/fr) must stay clean. Proven green locally.
+    - bash scripts/check.sh all
+    # Type check, matching `make typecheck`. harness/ and hooks/ hold no .py
+    # files and mypy aborts on an empty directory, so they are excluded here
+    # exactly as the Makefile excludes them.
+    - mypy tools/ evals/

@@ -8,7 +8,11 @@ Usage:
 
 Output: one JSON object on stdout. Exit codes: 0 ran, 2 bad arguments
 or unreadable input. Language defaults to auto-detect per input
-(Cyrillic routes to the Russian linter).
+(Cyrillic routes to the Russian linter; en/es/de/fr compete on
+function-word markers). Auto-detect adds lang_confidence and, when a
+foreign language showed signal but too little to route, lang_warning
+naming the --lang override; that warning also goes to stderr so the
+English fallback is never silent. An explicit --lang adds neither field.
 
 Importable API: lint_file(path, lang=None), lint_text(text, lang=None).
 """
@@ -20,7 +24,12 @@ import sys
 from typing import Any
 
 try:  # package import (tests, harness registry) or direct script run
-    from tools.aslint.common import detect_lang, emit, lint_text, run_linter
+    from tools.aslint.common import (
+        detect_lang_with_confidence,
+        emit,
+        lint_text,
+        run_linter,
+    )
     from tools.aslint.custom_rules import (
         CustomRulesError,
         apply_custom_rules,
@@ -32,7 +41,7 @@ try:  # package import (tests, harness registry) or direct script run
     from tools.aslint.prose_signals import prose_signals
 except ImportError:
     from common import (  # type: ignore[no-redef]
-        detect_lang,
+        detect_lang_with_confidence,
         emit,
         lint_text,
         run_linter,
@@ -100,8 +109,10 @@ def lint_file(
 ) -> dict[str, Any]:
     """Lint one file. Returns the tool result dict."""
     text = pathlib.Path(path).read_text(encoding="utf-8")
+    lang_confidence: float | None = None
+    lang_warning: str | None = None
     if lang is None:
-        lang = detect_lang(text)
+        lang, lang_confidence, lang_warning = detect_lang_with_confidence(text)
     result: dict[str, Any] = {
         "ok": True,
         "tool": "lint_file",
@@ -109,6 +120,10 @@ def lint_file(
         "lang": lang,
         "result": _slim(run_linter(lang, path)),
     }
+    if lang_confidence is not None:
+        # Auto-detect only: an explicit --lang leaves the output untouched.
+        result["lang_confidence"] = lang_confidence
+        result["lang_warning"] = lang_warning
     signals = prose_signals(text)
     result["result"]["prose_signals"] = signals
     result["result"]["model_signatures"] = model_signatures(text, prose=signals)
@@ -124,6 +139,10 @@ def lint_text_tool(
     text: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
     """Lint a string. Same shape as lint_file, path is '<text>'."""
+    lang_confidence: float | None = None
+    lang_warning: str | None = None
+    if lang is None:
+        lang, lang_confidence, lang_warning = detect_lang_with_confidence(text)
     used, result = lint_text(text, lang)
     slim = _slim(result)
     signals = prose_signals(text)
@@ -136,6 +155,10 @@ def lint_text_tool(
         "lang": used,
         "result": slim,
     }
+    if lang_confidence is not None:
+        # Auto-detect only: an explicit --lang leaves the output untouched.
+        final_result["lang_confidence"] = lang_confidence
+        final_result["lang_warning"] = lang_warning
 
     # Apply custom rules if provided
     if custom_rules:
@@ -206,6 +229,12 @@ def main(argv: list[str]) -> int:
     if not results:
         emit({"ok": False, "tool": "lint", "error": "give a file or --stdin"})
         return 2
+
+    # An uncertain auto-detect must not pass silently: name the fallback on
+    # stderr so a human running the CLI sees English linted a foreign doc.
+    for r in results:
+        if r.get("lang_warning"):
+            print(f"{r.get('path', '<text>')}: {r['lang_warning']}", file=sys.stderr)
 
     # Add custom rules info to output if used
     output: dict[str, Any] = {"ok": True, "tool": "lint", "results": results}

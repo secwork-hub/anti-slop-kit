@@ -120,6 +120,60 @@ class TestLintText(unittest.TestCase):
             self.assertGreaterEqual(len(result["result"]["findings"]), 0)
 
 
+class TestLangDetectionFields(WithTmpDir):
+    """Auto-detect adds lang_confidence/lang_warning; explicit --lang adds neither.
+
+    Growth point #1: es/de/fr used to route to the English linter silently. The
+    additive fields (and the stderr warning in main) make an uncertain fallback
+    visible without changing the shape of an explicit --lang result.
+    """
+
+    UNCERTAIN = "El proceso para the system is ready."
+
+    def test_lint_file_auto_detect_adds_confidence_fields(self):
+        target = self.tmp_path / "doc.md"
+        target.write_text("# Test\n\nThis is a test document with the system.")
+        result = lint_tool.lint_file(str(target))
+        self.assertIn("lang_confidence", result)
+        self.assertIn("lang_warning", result)
+        self.assertIsInstance(result["lang_confidence"], float)
+
+    def test_lint_file_explicit_lang_omits_confidence_fields(self):
+        target = self.tmp_path / "doc.md"
+        target.write_text("# Test\n\nThis is a test document.")
+        result = lint_tool.lint_file(str(target), lang="en")
+        self.assertNotIn("lang_confidence", result)
+        self.assertNotIn("lang_warning", result)
+
+    def test_lint_text_auto_detect_adds_confidence_fields(self):
+        result = lint_tool.lint_text_tool("# Test\n\nThis is a test document.")
+        self.assertIn("lang_confidence", result)
+        self.assertIn("lang_warning", result)
+
+    def test_lint_text_explicit_lang_omits_confidence_fields(self):
+        result = lint_tool.lint_text_tool("# Test\n\nThis is a test document.", lang="en")
+        self.assertNotIn("lang_confidence", result)
+        self.assertNotIn("lang_warning", result)
+
+    def test_uncertain_detection_sets_warning_and_reaches_stderr(self):
+        """The silent-substitution regression: an uncertain foreign doc must
+        carry lang_warning in the JSON AND print it to stderr from main()."""
+        target = self.tmp_path / "mixed.md"
+        target.write_text(self.UNCERTAIN, encoding="utf-8")
+
+        result = lint_tool.lint_file(str(target))
+        self.assertEqual(result["lang"], "en")
+        self.assertIsNotNone(result["lang_warning"])
+        self.assertIn("--lang es", result["lang_warning"])
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            code = lint_tool.main([str(target)])
+        self.assertEqual(code, 0)
+        self.assertIn("--lang es", err_buf.getvalue())
+
+
 class TestMainFunction(WithTmpDir):
     """Tests for main() CLI function."""
 

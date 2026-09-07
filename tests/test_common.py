@@ -45,6 +45,105 @@ class TestDetectLang(unittest.TestCase):
         text = ""
         self.assertEqual(common.detect_lang(text), "en")  # Default to English
 
+    def test_detect_spanish(self):
+        """es routes to the Spanish linter on function-word markers (#1)."""
+        text = "El servidor inicia el servicio tras el reinicio del sistema."
+        self.assertEqual(common.detect_lang(text), "es")
+
+    def test_detect_german(self):
+        """de routes to the German linter on function-word markers (#1)."""
+        text = "Der Server startet den Dienst und das System wird neu geladen."
+        self.assertEqual(common.detect_lang(text), "de")
+
+    def test_detect_french(self):
+        """fr routes to the French linter on function-word markers (#1)."""
+        text = "Le serveur démarre le service et le système est prêt pour chaque utilisateur."
+        self.assertEqual(common.detect_lang(text), "fr")
+
+
+class TestDetectLangConfidence(unittest.TestCase):
+    """detect_lang_with_confidence: the code, the confidence, and the explicit
+    warning that replaces the old silent English fallback (#1)."""
+
+    def test_russian_routes_at_full_confidence(self):
+        """Cyrillic is decided by script: ru at confidence 1.0, no warning."""
+        lang, conf, warning = common.detect_lang_with_confidence(
+            "Это русский текст с кириллическими символами."
+        )
+        self.assertEqual(lang, "ru")
+        self.assertEqual(conf, 1.0)
+        self.assertIsNone(warning)
+
+    def test_confident_english_has_no_warning(self):
+        """A clear English doc routes to en with no fallback warning."""
+        lang, conf, warning = common.detect_lang_with_confidence(
+            "This is English text with the system and the service."
+        )
+        self.assertEqual(lang, "en")
+        self.assertGreaterEqual(conf, common.THRESHOLD)
+        self.assertIsNone(warning)
+
+    def test_spanish_routes_with_confidence(self):
+        """es clears MIN_HITS and THRESHOLD, so it routes with no warning."""
+        lang, conf, warning = common.detect_lang_with_confidence(
+            "El servidor inicia el servicio tras el reinicio del sistema."
+        )
+        self.assertEqual(lang, "es")
+        self.assertGreaterEqual(conf, common.THRESHOLD)
+        self.assertIsNone(warning)
+
+    def test_uncertain_fallback_warns_and_names_override(self):
+        """A foreign doc with too little signal falls back to en but says so.
+
+        This is the exact regression the operator flagged: es/de/fr used to
+        route to the English linter silently. Now the fallback carries a
+        warning naming the detected language and the --lang override.
+        """
+        lang, conf, warning = common.detect_lang_with_confidence(
+            "El proceso para the system is ready."
+        )
+        self.assertEqual(lang, "en")
+        self.assertIsNotNone(warning)
+        self.assertIn("--lang es", warning)
+        self.assertLess(conf, common.WARN_THRESHOLD)
+
+    def test_no_markers_defaults_to_english_zero_confidence(self):
+        """Code-like text with no function words: en at 0.0, nothing to warn."""
+        lang, conf, warning = common.detect_lang_with_confidence("42 43 xyz_1 foo()")
+        self.assertEqual(lang, "en")
+        self.assertEqual(conf, 0.0)
+        self.assertIsNone(warning)
+
+
+class TestLangMarkerDisjointness(unittest.TestCase):
+    """LANG_MARKERS sets must stay pairwise disjoint.
+
+    detect_lang_with_confidence builds a token->language index (MARKER_LANG)
+    that is only unambiguous while no token appears in two language sets. This
+    guards the promise in common.py so a future edit cannot silently make a
+    marker ambiguous and misroute a document.
+    """
+
+    def test_marker_sets_are_pairwise_disjoint(self):
+        langs = sorted(common.LANG_MARKERS)
+        for i, a in enumerate(langs):
+            for b in langs[i + 1:]:
+                overlap = common.LANG_MARKERS[a] & common.LANG_MARKERS[b]
+                self.assertEqual(
+                    overlap,
+                    frozenset(),
+                    f"{a} and {b} share markers: {sorted(overlap)}",
+                )
+
+    def test_marker_index_has_no_collisions(self):
+        """MARKER_LANG collapses nothing: one entry per marker across all sets."""
+        total = sum(len(toks) for toks in common.LANG_MARKERS.values())
+        self.assertEqual(len(common.MARKER_LANG), total)
+
+    def test_russian_is_decided_by_script_not_markers(self):
+        """ru has no marker set; the Cyrillic script decides it."""
+        self.assertNotIn("ru", common.LANG_MARKERS)
+
 
 class TestFidelityTokens(unittest.TestCase):
     """Tests for fidelity_tokens function."""

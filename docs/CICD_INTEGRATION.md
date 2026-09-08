@@ -115,5 +115,4 @@ Export metrics to monitoring systems in JSON format.
 
 - [Custom Rules](CUSTOM_RULES.md) - Define project-specific patterns
 - [Usage Guide](USAGE.md) - General usage instructions
-- [VS Code Extension](../vscode-extension/README.md) - Editor integration
 - [Examples Walkthrough](EXAMPLES_WALKTHROUGH.md) - Step-by-step examples

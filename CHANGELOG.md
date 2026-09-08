@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+- VS Code extension (`vscode-extension/`): removed as non-functional. It never
+  worked against the linter CLI: wrong path (`..` resolves above the repo),
+  unsupported `--json` flag, no `--stdin`, and a flat result shape the tool
+  never emits (real output is `results[0].result` with line-based findings).
+  Untested and outside the `scripts/check.sh` gate. The CLI linters remain the
+  supported interface.
+
 ## [0.2.0] - 2026-09-07
 
 ### Added

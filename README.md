@@ -554,8 +554,6 @@ Other tools for improving writing quality:
 
 - Custom rule engine for user-defined patterns (`tools/aslint/custom_rules.py`,
   `--rules rules.yaml`)
-- VSCode extension with real-time linting, diagnostics, and custom rules
-  (`vscode-extension/`)
 
 ### Current Focus (Q3 2026)
 
@@ -564,7 +562,7 @@ Other tools for improving writing quality:
 
 ### Planned Features (Q4 2026)
 
-- IntelliJ IDEA plugin (VSCode is already shipped)
+- IntelliJ IDEA plugin
 - REST API for remote analysis
 - Batch processing optimizations
 

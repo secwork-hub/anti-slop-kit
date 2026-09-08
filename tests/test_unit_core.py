@@ -116,7 +116,7 @@ class TestEmit(unittest.TestCase):
 
 
 class TestRunLinterContract(unittest.TestCase):
-    """run_linter guards the language key before spawning a subprocess."""
+    """run_linter guards the language key before it touches the file."""
 
     def test_unknown_language_raises_value_error(self):
         with self.assertRaises(ValueError):

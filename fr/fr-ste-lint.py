@@ -140,11 +140,13 @@ def find_violations(text):
     return violations
 
 
-def lint_file(path):
-    """Lint a single file."""
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+def lint_text(text, path="<text>"):
+    """Lint a string. Same result shape as lint_file, reported under ``path``.
 
+    The wrapper tools lint strings that never touch disk, and the pipe branch
+    below reports one synthetic file; both used to repeat this arithmetic, so
+    the score lives in exactly one place.
+    """
     word_count = count_words(text)
     violations = find_violations(text)
 
@@ -159,6 +161,14 @@ def lint_file(path):
         "total_per100w": round(score, 2),
         "findings": violations,
     }
+
+
+def lint_file(path):
+    """Lint a single file."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+
+    return lint_text(text, path)
 
 
 def print_version(as_json=False):
@@ -216,19 +226,7 @@ def main(argv=None):
     if not files:
         # The usage line promises `cat draft.md | ...`; en reads stdin too.
         # Report the pipe as one synthetic file keyed "<stdin>" (#269).
-        text = sys.stdin.read()
-        wc = count_words(text)
-        vs = find_violations(text)
-        sc = round(len(vs) / wc * 100, 2) if wc > 0 else 0
-        result = {
-            "path": "<stdin>",
-            "words": wc,
-            "violations": len(vs),
-            "total": len(vs),
-            "score": sc,
-            "total_per100w": sc,
-            "findings": vs,
-        }
+        result = lint_text(sys.stdin.read(), "<stdin>")
         print(json.dumps({result["path"]: result}, indent=2, ensure_ascii=False))
         if max_score is not None and result["score"] > max_score:
             sys.exit(1)

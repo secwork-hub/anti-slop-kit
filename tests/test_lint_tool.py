@@ -6,6 +6,7 @@ Ported to unittest so scripts/check.sh collects it (issue #242).
 
 import contextlib
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,18 @@ def captured(fn, *args, **kwargs):
     with contextlib.redirect_stdout(buf):
         result = fn(*args, **kwargs)
     return result, buf.getvalue()
+
+
+def run_lint_main(argv, stdin=None):
+    """Run lint_tool.main(argv), return (exit_code, stdout_text)."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        if stdin is None:
+            code = lint_tool.main(argv)
+        else:
+            with mock.patch("sys.stdin", io.StringIO(stdin)):
+                code = lint_tool.main(argv)
+    return code, buf.getvalue()
 
 
 class TestLintFile(WithTmpDir):
@@ -301,14 +314,7 @@ class TestLintToolMain(WithTmpDir):
     """Direct main(argv) tests: parsing, routing, exit codes (W1.3)."""
 
     def run_main(self, argv, stdin=None):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            if stdin is not None:
-                with mock.patch("sys.stdin", io.StringIO(stdin)):
-                    code = lint_tool.main(argv)
-            else:
-                code = lint_tool.main(argv)
-        return code, buf.getvalue()
+        return run_lint_main(argv, stdin)
 
     def test_help_returns_zero_and_prints_usage(self):
         code, out = self.run_main(["--help"])
@@ -419,6 +425,114 @@ class TestDirectScriptRun(unittest.TestCase):
             sys.modules.update(saved_modules)
             for name in ("lint_tool_fallback", "common", "custom_rules", "prose_signals"):
                 sys.modules.pop(name, None)
+
+
+SAMPLE_TEXTS = tuple(
+    (ROOT_DIR / lang / "samples" / "baseline.md").read_text(encoding="utf-8")
+    for lang in ("en", "ru", "es", "de", "fr")
+)
+
+
+class TestBatchParallelism(WithTmpDir):
+    """A pooled batch must be indistinguishable from the loop.
+
+    _lint_files hands a batch to a process pool only once the batch is big
+    enough to repay starting one, so both branches exist and both have to be
+    reachable from the same argv. Each test here moves the gate, runs the
+    batch through both branches and compares them: same results, same order,
+    same exit code, same bytes on stdout.
+
+    The batch is built at the production gate size and cycles the five
+    languages, so the pooled branch is the one pre-commit would take and
+    every linter module gets loaded inside a worker.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # One distinct path per document: a reordered batch then shows up as a
+        # reordered path list instead of passing as an equal multiset.
+        self.docs = []
+        for i in range(lint_tool._PARALLEL_MIN_FILES):
+            target = self.tmp_path / f"doc{i:02d}.md"
+            target.write_text(SAMPLE_TEXTS[i % len(SAMPLE_TEXTS)], encoding="utf-8")
+            self.docs.append(str(target))
+
+    def gate(self, value):
+        """Set the pool gate, restoring the real one when the test ends."""
+        if not hasattr(self, "_gate_saved"):
+            self._gate_saved = lint_tool._PARALLEL_MIN_FILES
+            self.addCleanup(setattr, lint_tool, "_PARALLEL_MIN_FILES", self._gate_saved)
+        lint_tool._PARALLEL_MIN_FILES = value
+
+    def both_ways(self, argv, stdin=None):
+        """Run main() over argv pooled and then looped; return both outputs."""
+        self.gate(1)
+        pooled = run_lint_main(argv, stdin)
+        self.gate(len(self.docs) + 2)
+        looped = run_lint_main(argv, stdin)
+        return pooled, looped
+
+    def test_lint_files_returns_the_same_results_in_the_same_order(self):
+        self.gate(1)
+        pooled = lint_tool._lint_files(self.docs, None, None)
+        self.gate(len(self.docs) + 2)
+        looped = lint_tool._lint_files(self.docs, None, None)
+
+        self.assertEqual(pooled, looped)
+        self.assertEqual([r["path"] for r in pooled], self.docs)
+
+    def test_main_output_is_byte_identical(self):
+        (pooled_code, pooled_out), (looped_code, looped_out) = self.both_ways(self.docs)
+
+        self.assertEqual(pooled_code, looped_code)
+        self.assertEqual(pooled_code, 0)
+        self.assertEqual(pooled_out, looped_out)
+        results = json.loads(pooled_out)["results"]
+        self.assertEqual([r["path"] for r in results], self.docs)
+
+    def test_custom_rules_survive_the_trip_to_a_worker(self):
+        argv = ["--rules", str(EXAMPLE_RULES)] + self.docs
+        pooled, looped = self.both_ways(argv)
+
+        self.assertEqual(pooled, looped)
+        payload = json.loads(pooled[1])
+        self.assertTrue(payload["custom_rules_loaded"])
+        # Not vacuous: the English documents here do trip a rule from the
+        # example set, so a worker that dropped the ruleset would show up as
+        # a difference between the two branches.
+        english = [r for r in payload["results"] if r["lang"] == "en"]
+        self.assertTrue(english)
+        self.assertTrue(any("custom_rules_count" in r["result"] for r in english))
+
+    def test_unreadable_file_reports_the_loop_error(self):
+        argv = self.docs + ["no-such-document.md"]
+        pooled, looped = self.both_ways(argv)
+
+        self.assertEqual(pooled, looped)
+        self.assertEqual(pooled[0], 2)
+        self.assertIn('"ok": false', pooled[1])
+        self.assertIn("no-such-document.md", pooled[1])
+
+    def test_stdin_result_stays_first(self):
+        argv = ["--stdin"] + self.docs
+        pooled, looped = self.both_ways(argv, stdin="# Test\n\nThis is a test document.")
+
+        self.assertEqual(pooled, looped)
+        paths = [r["path"] for r in json.loads(pooled[1])["results"]]
+        self.assertEqual(paths[0], "<text>")
+        self.assertEqual(paths[1:], self.docs)
+
+    def test_pool_is_built_only_above_the_gate(self):
+        few = self.docs[:3]
+
+        with mock.patch("concurrent.futures.ProcessPoolExecutor") as pool:
+            lint_tool._lint_files(few, None, None)
+        self.assertFalse(pool.called)  # one draft from an agent never forks
+
+        self.gate(len(few))
+        with mock.patch("concurrent.futures.ProcessPoolExecutor") as pool:
+            lint_tool._lint_files(few, None, None)
+        self.assertTrue(pool.called)
 
 
 if __name__ == "__main__":

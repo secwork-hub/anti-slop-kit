@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from itertools import repeat
 from typing import Any
 
 try:  # package import (tests, harness registry) or direct script run
@@ -167,6 +168,39 @@ def lint_text_tool(
     return final_result
 
 
+# Below this many files the loop beats the pool, because starting a process
+# pool costs more than linting a handful of short documents. The gate keeps
+# the common case -- an agent handing over one draft -- off the pool entirely.
+_PARALLEL_MIN_FILES = 16
+
+
+def _lint_files(
+    files: list[str], lang: str | None, custom_rules: list[dict[str, Any]] | None
+) -> list[dict[str, Any]]:
+    """Lint every file in the order given, pooling only a batch worth pooling.
+
+    Linting is regex work under the GIL, so threads do not help: a thread pool
+    measures slower than the loop at every batch size. Processes do help, but
+    only once the batch is big enough to repay starting them.
+
+    The caller that clears the gate is pre-commit, which passes every changed
+    file in one go and, with --all-files, every document in the tree.
+
+    Results keep the input order either way, and a worker's OSError or
+    UnicodeDecodeError is re-raised here in that same order, so main() reports
+    exactly the error the loop reported.
+    """
+    if len(files) < _PARALLEL_MIN_FILES:
+        return [lint_file(f, lang, custom_rules) for f in files]
+
+    # Imported here rather than at module scope: concurrent.futures costs more
+    # to import than a small batch costs to lint, and small batches are the norm.
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor() as pool:
+        return list(pool.map(lint_file, files, repeat(lang), repeat(custom_rules)))
+
+
 def main(argv: list[str]) -> int:
     lang: str | None = None
     use_stdin = False
@@ -221,8 +255,7 @@ def main(argv: list[str]) -> int:
     try:
         if use_stdin:
             results.append(lint_text_tool(sys.stdin.read(), lang, custom_rules))
-        for f in files:
-            results.append(lint_file(f, lang, custom_rules))
+        results.extend(_lint_files(files, lang, custom_rules))
     except (OSError, UnicodeDecodeError) as exc:
         emit({"ok": False, "tool": "lint", "error": str(exc)})
         return 2

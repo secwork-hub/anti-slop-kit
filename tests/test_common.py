@@ -7,6 +7,8 @@ Ported to unittest so scripts/check.sh collects it (issue #242).
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -349,6 +351,75 @@ class TestRunLinter(unittest.TestCase):
             for lang in ("de", "fr"):
                 result = common.run_linter(lang, str(test_file))
                 self.assertIn("total_per100w", result)
+
+
+class TestWrapperMatchesLinterCli(unittest.TestCase):
+    """The wrappers must return exactly what the linter's own --json prints.
+
+    The wrappers load the linters in-process instead of spawning them, so
+    nothing else would notice the two paths drifting apart: a renamed key, a
+    reordered dict, or a findings row assembled differently all still produce
+    a plausible result. Comparing serialised JSON keeps key order inside the
+    contract. Both linter interfaces are covered -- en/ru/es build findings
+    from diagnostics(), de/fr return them from lint_text() -- and the samples
+    are the ones scripts/check.sh already lints, so no fixture is added. The
+    baselines carry the violations that make a findings list worth comparing.
+    """
+
+    SAMPLES = {
+        "en": ("en/samples/ste.md", "en/samples/baseline.md"),
+        "ru": ("ru/samples/utr.md", "ru/samples/baseline.md"),
+        "es": ("es/samples/skill.md", "es/samples/baseline.md"),
+        "de": ("de/samples/ste.md", "de/samples/baseline.md"),
+        "fr": ("fr/samples/ste.md", "fr/samples/baseline.md"),
+    }
+
+    def cli_payload(self, lang, path):
+        """Run the linter the way the wrappers used to; take its one value."""
+        proc = subprocess.run(
+            [sys.executable, str(common.LINTERS[lang]), "--json", str(path)],
+            capture_output=True,
+            text=True,
+            cwd=str(common.KIT_ROOT),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return next(iter(json.loads(proc.stdout).values()))
+
+    @staticmethod
+    def dumped(obj):
+        """Serialise so that key order is part of the comparison."""
+        return json.dumps(obj, ensure_ascii=False)
+
+    def test_run_linter_matches_cli_for_every_language(self):
+        for lang, rels in self.SAMPLES.items():
+            for rel in rels:
+                with self.subTest(lang=lang, sample=rel):
+                    path = common.KIT_ROOT / rel
+                    self.assertEqual(
+                        self.dumped(common.run_linter(lang, str(path))),
+                        self.dumped(self.cli_payload(lang, path)),
+                    )
+
+    def test_lint_text_matches_cli_without_writing_a_file(self):
+        for lang, rels in self.SAMPLES.items():
+            for rel in rels:
+                with self.subTest(lang=lang, sample=rel):
+                    path = common.KIT_ROOT / rel
+                    text = path.read_text(encoding="utf-8")
+                    expected = self.cli_payload(lang, path)
+
+                    got_lang, result = common.lint_text(text, lang)
+                    self.assertEqual(got_lang, lang)
+
+                    if "path" in expected:
+                        # de/fr report the file they were handed. The wrappers
+                        # key results by their own input path and slim "path"
+                        # out, so a string lint reports the placeholder.
+                        self.assertEqual(result["path"], "<text>")
+                        expected = {k: v for k, v in expected.items() if k != "path"}
+                        result = {k: v for k, v in result.items() if k != "path"}
+
+                    self.assertEqual(self.dumped(result), self.dumped(expected))
 
 
 if __name__ == "__main__":

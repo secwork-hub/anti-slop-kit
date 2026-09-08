@@ -1,6 +1,6 @@
 """Tests for the Hermes-facing wrapper tools in tools/aslint/.
 
-The wrappers call the linters as subprocesses, so every test here also
+The wrappers load the linters in-process, so every test here also
 exercises the linter it wraps. The suite asserts no fixed score: scores
 move when rules move, and rule 8 of AGENTS.md forbids pinning them in
 prose. Structure, verdicts, and fidelity behaviour are the contract.

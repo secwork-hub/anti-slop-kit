@@ -7,19 +7,16 @@ Contract for every tool in this directory:
   1 means the run succeeded and the verdict is negative, 2 means bad
   arguments or unreadable input;
 - no rule logic lives here. The linters stay the source of truth; the
-  wrappers call them as subprocesses and reshape the output.
+  wrappers load them in-process and reshape the output.
 
 Stdlib only, like the rest of the kit.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
-import os
 import re
-import subprocess
-import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -143,45 +140,87 @@ def detect_lang(text: str) -> str:
     return detect_lang_with_confidence(text)[0]
 
 
-def run_linter(lang: str, path: str) -> Any:
-    """Run one linter on one file, return its parsed --json payload.
+# Linter modules stay loaded for the lifetime of the process: importing one
+# compiles its rule tables, and a wrapper that lints a batch used to pay that
+# once per file, in a fresh interpreter. The cache is keyed by language and is
+# deliberately NOT written into sys.modules - a consumer monorepo may own a
+# foreign top-level ``tools`` package, and a key there would resolve to the
+# wrong tree (tests/test_shadow_safe_import.py).
+_LINTER_MODULES: dict[str, Any] = {}
 
-    The wrappers never pass --max, so the linter exits 0 here. A
-    non-zero exit means the linter itself failed, which the caller
-    reports as an error object instead of a traceback.
+
+def _linter_module(lang: str) -> Any:
+    """Return the linter for ``lang`` as a module, loaded at most once.
+
+    The linters are standalone scripts with hyphens in their file names, so
+    they are loaded by path the way cli.py loads rulepacks: no package import,
+    no sys.modules entry, and each file still runs alone after being copied
+    out of the kit.
     """
-    linter = LINTERS.get(lang)
-    if linter is None:
+    cached = _LINTER_MODULES.get(lang)
+    if cached is not None:
+        return cached
+    path = LINTERS.get(lang)
+    if path is None:
         raise ValueError(f"unknown language: {lang}")
-    proc = subprocess.run(
-        [sys.executable, str(linter), "--json", str(path)],
-        capture_output=True,
-        text=True,
-        cwd=str(KIT_ROOT),
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or f"linter exited {proc.returncode}")
-    payload = json.loads(proc.stdout)
-    return next(iter(payload.values()))
+    spec = importlib.util.spec_from_file_location(f"aslint_{lang}", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load linter: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _LINTER_MODULES[lang] = module
+    return module
+
+
+def _lint_inprocess(lang: str, text: str, path: str = "<text>") -> Any:
+    """Run one linter on one string and return its --json payload value.
+
+    Two linter interfaces exist and both are the linters' own:
+
+    - en/ru/es expose ``lint(text)`` for the metrics plus ``diagnostics(text)``
+      and ``select(rows, only)`` for the per-line findings; their payload value
+      carries no path, so ``path`` is unused there;
+    - de/fr expose ``lint_text(text, path)``, which returns the whole result
+      including the path key.
+
+    The findings list is built exactly as each linter's own --json branch
+    builds it, down to the key order, so the wrappers stay byte-identical to
+    the CLI they replace.
+    """
+    module = _linter_module(lang)
+    if hasattr(module, "lint"):
+        result = module.lint(text)
+        result["findings"] = [
+            {"line": line, "rule": rule, "match": match, "suggestion": suggestion}
+            for line, rule, match, suggestion in module.select(module.diagnostics(text), None)
+        ]
+        return result
+    return module.lint_text(text, path)
+
+
+def run_linter(lang: str, path: str) -> Any:
+    """Run one linter on one file, return its --json payload value.
+
+    The linter module is loaded in-process and cached, so a batch of files
+    pays the rule-table compile once instead of once per file. Read errors
+    reach the caller as the OSError they are; the wrappers turn them into an
+    error object instead of a traceback.
+    """
+    _linter_module(lang)  # resolve first: an unknown language must not touch the file
+    text = Path(path).read_text(encoding="utf-8")
+    return _lint_inprocess(lang, text, path)
 
 
 def lint_text(text: str, lang: str | None = None) -> tuple[str, Any]:
     """Lint a string. Returns (lang, result).
 
-    The linter reads files, so the text goes through a temp file.
-    The name of the temp file never reaches the output: callers key
-    results by their own input path or by "<text>".
+    The linters take text, so nothing is written to disk: a linter that
+    reports a path at all (de/fr) reports "<text>", and callers key results
+    by their own input path.
     """
     if lang is None:
         lang = detect_lang(text)
-    suffix = ".ru.md" if lang == "ru" else ".md"
-    fd, tmp = tempfile.mkstemp(suffix=suffix, prefix="aslint-", text=True)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        return lang, run_linter(lang, tmp)
-    finally:
-        os.unlink(tmp)
+    return lang, _lint_inprocess(lang, text)
 
 
 def fidelity_tokens(text: str) -> dict[str, list[str]]:

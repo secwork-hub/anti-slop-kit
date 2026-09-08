@@ -100,7 +100,7 @@ def detect_lang_with_confidence(text: str) -> tuple[str, float, str | None]:
     if CYRILLIC_RE.search(text):
         return "ru", 1.0, None
 
-    counts = {lang: 0 for lang in LANG_MARKERS}
+    counts = dict.fromkeys(LANG_MARKERS, 0)
     for token in WORD_RE.findall(text.lower()):
         lang = MARKER_LANG.get(token)
         if lang is not None:

@@ -80,6 +80,17 @@ select = [
 ]
 ignore = [
     "E501",  # line too long (handled by black)
+    # pyupgrade rules that fight this project's declared py39 target and its
+    # deliberate typing.* / %-format style. UP045 (Optional[X] -> X | None) is
+    # runtime-unsafe below py3.10 without `from __future__ import annotations`;
+    # the rest are cosmetic modernizations this codebase has not opted into.
+    # Ignored surgically rather than dropping UP wholesale, so the pyupgrade
+    # rules that DO fit py39 still fire on new code.
+    "UP006",  # List[int] -> list[int] (pep585)
+    "UP031",  # %-format -> f-string
+    "UP035",  # deprecated typing imports
+    "UP045",  # Optional[X] -> X | None (runtime-unsafe at py39)
+    "UP022",  # stdout=PIPE, stderr=PIPE -> capture_output=True
 ]
 
 # mypy configuration lives in mypy.ini - it takes precedence over any

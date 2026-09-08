@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-09-08
+
+### Added
+- Language auto-detection for es/de/fr: identify a document's language by its
+  function words and warn when the match is too uncertain to trust, instead of
+  requiring an explicit `--lang`.
+- es/de/fr fidelity fixtures 16-18 in the eval suite (`evals/tasks/`), scored by
+  `score.py` alongside the existing en/ru tasks.
+- A lean `.gitlab-ci.yml` (single `gate` job) replacing GitLab Auto DevOps.
+
+### Changed
+- Linters load in-process instead of spawning one subprocess per file, and
+  `lint_tool` pools file batches, cutting per-file overhead on multi-file runs.
+- Security reporting points at the private GitHub Security Advisory as the
+  single channel; dropped the dead `security@ameoblius.ai` address (full
+  NXDOMAIN) and the unfilled `[INSERT SECURITY EMAIL]` placeholder.
+- ruff config aligned with the declared py39 target: UP006/UP031/UP035/UP045/
+  UP022 ignored surgically (UP045 is runtime-unsafe below py3.10), so
+  `ruff check .` passes clean without dropping the pyupgrade rules that fit.
+- Documented that detection FPR/FNR are English-only (the benchmark hardwires
+  the en rulepack); es/de/fr detection metrics stay deferred pending a labeled
+  multilingual corpus, while the kept-facts lane already covers them.
+
 ### Removed
 - VS Code extension (`vscode-extension/`): removed as non-functional. It never
   worked against the linter CLI: wrong path (`..` resolves above the repo),

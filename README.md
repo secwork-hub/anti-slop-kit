@@ -375,7 +375,7 @@ Follow these security best practices when using anti-slop-kit:
 If you discover a security vulnerability, please report it responsibly:
 
 1. **Do NOT open a public issue**
-2. Email: security@ameoblius.ai
+2. **GitHub Security Advisory**: create a private advisory via the [Security tab](https://github.com/ameobius-ai/anti-slop-kit/security/advisories)
 3. Include detailed description and reproduction steps
 4. Allow reasonable time for response and fix
 

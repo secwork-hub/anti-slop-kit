@@ -1,0 +1,6 @@
+{
+  "task_type": "human_rewrite",
+  "source_task": "fr-11",
+  "population": "human",
+  "description": "Une personne réécrit le contrat de l'API pour les développeurs junior. Un robot analyse le résultat."
+}

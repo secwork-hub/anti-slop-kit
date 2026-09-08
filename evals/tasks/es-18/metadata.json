@@ -1,0 +1,6 @@
+{
+  "task_type": "human_rewrite",
+  "source_task": "es-14",
+  "population": "human",
+  "description": "Una persona escribe el postmortem a partir de la cronología del incidente. Un robot analiza el resultado."
+}

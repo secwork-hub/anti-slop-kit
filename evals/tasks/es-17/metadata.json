@@ -1,0 +1,6 @@
+{
+  "task_type": "robot_rewrite_human_review",
+  "source_task": "es-12",
+  "population": "human_review",
+  "description": "Un robot reescribe el plan de migración. Una persona revisa la legibilidad y la conservación de los hechos."
+}

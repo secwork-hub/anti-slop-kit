@@ -1,0 +1,6 @@
+{
+  "task_type": "human_rewrite",
+  "source_task": "de-14",
+  "population": "human",
+  "description": "Eine Person schreibt den Vorfallsbericht aus der Zeitleiste des Vorfalls. Ein Robot analysiert das Ergebnis."
+}

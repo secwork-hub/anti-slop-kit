@@ -1,0 +1,6 @@
+{
+  "task_type": "human_rewrite",
+  "source_task": "fr-14",
+  "population": "human",
+  "description": "Une personne rédige le postmortem à partir de la chronologie de l'incident. Un robot analyse le résultat."
+}

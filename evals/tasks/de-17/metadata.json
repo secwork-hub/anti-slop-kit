@@ -1,0 +1,6 @@
+{
+  "task_type": "robot_rewrite_human_review",
+  "source_task": "de-12",
+  "population": "human_review",
+  "description": "Ein Robot schreibt den Migrationsplan um. Eine Person prüft die Lesbarkeit und die Erhaltung der Fakten."
+}

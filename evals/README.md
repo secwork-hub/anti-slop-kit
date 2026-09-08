@@ -136,6 +136,23 @@ python3 scripts/corpus_from_evals_run.py --run evals/runs/<stamp> \
 python3 evals/detection_benchmark.py --corpus corpus-current.jsonl
 ```
 
+### Language coverage
+
+The detection benchmark is English-only. `detection_benchmark.py` hardwires
+`en/ste-lint.py` and `BANLIST["en"]` and takes no `--lang` flag, and both corpus
+fetchers draw on English sources: HC3, and Defactify's New York Times articles.
+FPR and FNR are therefore measured for the en rulepack and no other language.
+
+FPR/FNR for the es, de, and fr linters stay deferred. The blocker is corpora,
+not code: no public labeled AI-vs-human corpus exists for those languages at the
+current model generation. To close it, generate one with `run.py` plus
+`corpus_from_evals_run.py` against human es/de/fr docs, then teach the benchmark
+to load the target language's rulepack.
+
+The kept-facts lane is separate and does cover them: `score.py` scores the
+committed es/de/fr fixtures under `evals/tasks/` (ids 16-18). That lane measures
+register and kept facts, not detection FPR/FNR.
+
 ## Task en-07: System Prompt
 
 Added 2026-08-05. Tests prompt quality for CI/CD code review agents. It scores

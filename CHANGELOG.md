@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Invention veto in `validate_rewrite`. `gained_tokens` reports the numbers,
+  underscore identifiers and URLs a rewrite introduced that the source never
+  carried, and the verdict rejects on them. Until now the check ran in one
+  direction only, so a rewrite could invent a figure and still be accepted as
+  long as its score fell. A re-formatted number is compared through its
+  canonical forms, so one edit is not billed as both a loss and a fabrication.
+- Severity tiers on every English and Russian finding: `note`, `minor`,
+  `major`. `major` is reserved for the machine-signature filler (`ai_slop`) and
+  the unsourced claim (`marketing_adjective`, `marketing`), which are
+  information loss rather than taste.
+- `--max-severity TIER`, a second gate that fails on any finding strictly above
+  the tolerated tier whatever the rate says. `--max` measures volume over a
+  text and cannot see one disqualifying finding in a long document. The two
+  gates are independent and a CI job that wants both asks for both.
+- Per-line suppression: `<!-- anti-slop: ignore RULE[, ...] -->` overrules the
+  named rules on its own line, `all` overrules everything on it. The comment is
+  removed before the scan, so it cannot create findings of its own. Region
+  markers stay the tool for a quoted or generated block.
+- `tools/aslint/sanitize_tool.py`, reachable as `aslint --sanitize`: repairs
+  invisible and exotic characters in a draft instead of only failing a build
+  over them. Joiners next to emoji, Indic, Arabic, Hebrew, Thai, CJK and Hangul
+  are kept. A joiner between two Cyrillic words is stripped. Typography
+  flattening is opt-in under `--normalize-typography`, because the Russian
+  rulepack requires guillemets and treats the em dash as correct punctuation.
+- `NOTICE`, naming the MIT project the sanitizer tables are ported from and
+  what changed in the port.
+
+### Changed
+
+- `validate_rewrite` results carry an `invention` key beside `fidelity`. The
+  `fidelity` key keeps its name and shape.
+- Linter findings carry a `severity` key. The wrapper in `tools/aslint/common.py`
+  emits it only for languages that define a tier map, so a wrapper stays
+  byte-identical to the linter it replaces.
+- The English and Russian rulepacks report `calibrated: 2026-09-21`.
+- `tools/hermes_registry.json` registers `sanitize` and describes the invention
+  veto under `validate_rewrite`.
+
 ## [0.3.0] - 2026-09-08
 
 ### Added

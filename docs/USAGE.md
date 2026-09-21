@@ -94,6 +94,61 @@ Exclude specific sections from linting:
     This text will not be checked.
     <!-- anti-slop: on -->
 
+### Overruling One Line
+
+A region marker hides every finding in the block and records nothing about which
+rule you overruled. For one false positive, name the rule instead:
+
+    The file is read on startup. <!-- anti-slop: ignore passive_voice -->
+
+The comment covers its own line only. `all` covers every rule on that line.
+Names are case-insensitive and an unknown name matches nothing, so a typo leaves
+the finding visible. The comment is removed before the line is scanned, so its
+own words cannot become findings.
+
+Suppression steers the findings, and with them the `--max-severity` veto. It
+does not move the per-100-word rate, which measures volume over the whole text.
+Record the reason in the commit message or the pull request description.
+
+### The Severity Veto
+
+`--max` is a rate. It cannot see one disqualifying finding in a long document,
+because clean paragraphs dilute it. `--max-severity` reads the findings instead:
+
+    python3 en/ste-lint.py --max 5 --max-severity minor docs/*.md
+
+The tiers ascend `note < minor < major`, and the flag names the highest tier a
+run tolerates, so `--max-severity minor` fails on a `major` finding and nothing
+below it. `major` is reserved for `ai_slop` and the marketing categories in
+every language: filler that marks the text as machine-written, and an adjective
+that asserts a quality nobody measured. Both are information loss rather than
+taste, which is the bar for a veto.
+
+The two gates are independent. A CI job that wants both asks for both.
+
+### Cleaning Invisible Characters
+
+Text pasted out of a chat window carries characters that do not render:
+zero-width spaces, bidi overrides, tag characters, exotic spaces, noncharacters.
+They break grep, diffs, word counts and search indexing. The sanitizer reports
+them and repairs them:
+
+    python3 tools/aslint/sanitize_tool.py draft.md          # report, exit 1 if repair is needed
+    python3 tools/aslint/sanitize_tool.py --fix draft.md    # rewrite in place, atomically
+    python3 -m tools.aslint.cli --sanitize --fix draft.md   # the same tool through aslint
+
+Run it before the linter. Invisible characters are noise in every other
+measurement.
+
+Two rules keep it safe on real text. A joiner next to emoji, Indic, Arabic,
+Hebrew, Thai, CJK or Hangul is load-bearing and is kept, while a joiner between
+two Cyrillic words is stripped. Typography is left alone: guillemets are never
+touched, and curly quotes and ellipses flatten only under
+`--normalize-typography`, because the Russian rulepack requires «ёлочки» and
+treats the em dash as correct punctuation. For the same reason `clean` is false
+only when something needed repair. A reported em dash and a kept emoji joiner do
+not fail a run.
+
 ## Workflows
 
 ### Workflow 1: Pre-Commit Hook (Recommended)

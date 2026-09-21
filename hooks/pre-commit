@@ -8,19 +8,34 @@
 # Change the limit:
 #   ANTI_SLOP_MAX=3 git commit
 #
+# Add the severity veto (off by default):
+#   ANTI_SLOP_MAX_SEVERITY=minor git commit
+#
 # Skip the hook once:
 #   git commit --no-verify
+#
+# The veto is opt-in on purpose. The files that catalogue the banned words -
+# en/SKILL.md, ru/SKILL.md, docs/llm-slop-signatures.md - carry major findings
+# by design, because naming a word is how a rule is taught. A default veto would
+# block every commit that edits a rule list.
 #
 # The hook picks the linter by path: files under ru/ and files named *.ru.md
 # go to the Russian linter, everything else goes to the English one. Change
 # the case block below if your repository uses a different layout.
 
 MAX="${ANTI_SLOP_MAX:-5}"
+MAX_SEVERITY="${ANTI_SLOP_MAX_SEVERITY:-}"
 ROOT=$(git rev-parse --show-toplevel)
 STAGED=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
 
 if [ -z "$STAGED" ]; then
   exit 0
+fi
+
+if [ -n "$MAX_SEVERITY" ]; then
+  severity_args="--max-severity $MAX_SEVERITY"
+else
+  severity_args=""
 fi
 
 status=0
@@ -42,13 +57,16 @@ for f in $STAGED; do
     echo "anti-slop: linter not found at $linter"
     exit 2
   fi
-  python3 "$linter" --max "$MAX" "$ROOT/$f" || status=1
+  # shellcheck disable=SC2086  # severity_args is empty or exactly one flag pair
+  python3 "$linter" --max "$MAX" $severity_args "$ROOT/$f" || status=1
 done
 
 if [ "$status" -ne 0 ]; then
   echo ""
   echo "anti-slop: commit blocked. Edit the text, raise ANTI_SLOP_MAX,"
-  echo "or commit with --no-verify if the score is wrong here."
+  echo "unset ANTI_SLOP_MAX_SEVERITY, overrule the line with"
+  echo "'<!-- anti-slop: ignore RULE -->', or commit with --no-verify"
+  echo "if the score is wrong here."
 fi
 
 exit $status

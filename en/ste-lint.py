@@ -9,6 +9,7 @@ meaning) plus common LLM slop markers.
 Usage:
     python3 ste-lint.py draft.md [more.md ...]
     python3 ste-lint.py --max 5 docs/*.md      # exit 1 if a file scores above 5
+    python3 ste-lint.py --max-severity minor docs/*.md   # exit 1 on any finding above minor
     cat draft.md | python3 ste-lint.py
     python3 ste-lint.py --json draft.md
     python3 ste-lint.py --version           # rulepack id, version, target
@@ -18,8 +19,13 @@ Usage:
 
 Exit codes:
     0 - every file is at or below the threshold (or no threshold was given)
-    1 - at least one file is above the threshold
+    1 - at least one file is above the threshold, or carries a finding above
+        the tier --max-severity tolerates
     2 - bad arguments or unreadable file
+
+Two gates, two questions. --max is a rate over the whole text; it cannot see
+one disqualifying finding in a long document. --max-severity is a veto on a
+single finding, whatever the rate says. Use both in CI.
 
 To exclude a region from the score, wrap it:
     <!-- anti-slop: off -->
@@ -94,7 +100,7 @@ else:  # runtime: the shadow-safe load above
 RULEPACK = {
     "id": "en-ste",
     "version": "2026.09",
-    "calibrated": "2026-09-05",
+    "calibrated": "2026-09-21",
     "target": "LLM slop baseline: RLHF assistant prose, 2024-2026",
     # sources: filled in after the excess-vocab block below - the pin
     # lives exactly once, in EXCESS_VOCAB_SOURCE
@@ -776,6 +782,8 @@ WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019\-/]*")
 
 FRONTMATTER_RE = re.compile(r"\A---\r?\n.*?\r?\n---\r?\n", re.S)
 IGNORE_RE = re.compile(r"<!--\s*anti-slop:\s*off\s*-->.*?<!--\s*anti-slop:\s*on\s*-->", re.S | re.I)
+# Inline overrule for the line it sits on: <!-- anti-slop: ignore banned_word, all -->
+SUPPRESS_RE = re.compile(r"<!--\s*anti-slop:\s*ignore\s+(.*?)\s*-->", re.I | re.S)
 FENCE_RE = re.compile(r"```.*?```", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -991,6 +999,33 @@ SUGGEST = {
     "long_paragraph(>6s)": "Split into paragraphs of 6 sentences or fewer.",
 }
 
+# Severity answers the question a rate cannot: is this finding disqualifying
+# on its own? Only two categories reach "major", and both are information
+# loss rather than taste - filler that carries no bits and marks the text as
+# machine-written, and an adjective asserting a quality nobody measured.
+# Everything else is register or rhythm, which --max already weighs by volume.
+SEVERITY = {
+    "long_sentence(>20w)": "minor",
+    "semicolon": "minor",
+    "contraction": "minor",
+    "passive_voice": "minor",
+    "ing_main_verb": "note",
+    "nominalization": "minor",
+    "banned_word": "minor",
+    "marketing_adjective": "major",
+    "ai_slop": "major",
+    "modal_hedge": "minor",
+    "long_paragraph(>6s)": "note",
+}
+# Ascending. --max-severity names the highest tier a run tolerates, so
+# "--max-severity minor" fails on a major finding and nothing below it.
+SEVERITY_ORDER = ("note", "minor", "major")
+
+
+def severity_of(category):
+    """The tier for a diagnostics category."""
+    return SEVERITY.get(category, "minor")
+
 REPLACE = {
     "utilize": "use",
     "utilise": "use",
@@ -1071,13 +1106,39 @@ def _categorised_hits(text, lineno, out):
         out.append((lineno, cat, ph, sug))
 
 
+def suppressed_rules(s):
+    """The rule names an inline `anti-slop: ignore` comment overrules, or None.
+
+    None keeps "no comment here" apart from "a comment naming nothing". Names
+    are lowercased and `all` covers every rule on the line. An unknown name
+    matches no rule and is not an error: the finding it meant to hide is still
+    reported, which is how the typo surfaces.
+    """
+    m = SUPPRESS_RE.search(s)
+    if m is None:
+        return None
+    return {part.strip().lower() for part in re.split(r"[,\s]+", m.group(1)) if part.strip()}
+
+
+def is_suppressed(row, suppressed_on):
+    """True when the line this finding sits on overruled its rule."""
+    names = suppressed_on.get(row[0])
+    if not names:
+        return False
+    return "all" in names or row[1].lower() in names
+
+
 def diagnostics(text):
     """Per-line findings: list of (line, category, match, suggestion).
 
     Reads the original text, so line numbers match the editor. Skips
     frontmatter, fences, ignored regions, comments; strips inline markup.
+    A line can overrule rules for itself with an inline
+    `<!-- anti-slop: ignore RULE[, ...] -->`; the comment is removed before
+    the scan, so it cannot create findings of its own.
     """
     out = []
+    suppressed_on = {}
     lines = text.split("\n")
     in_fm = bool(FRONTMATTER_RE.match(text))
     fm_end = 0
@@ -1102,8 +1163,15 @@ def diagnostics(text):
         if re.search(r"<!--\s*anti-slop:\s*on\s*-->", s, re.I):
             in_ignore = False
             continue
+        names = suppressed_rules(s)
+        if names is not None:
+            suppressed_on[i] = names
         if in_ignore or re.fullmatch(r"<!--.*-->", s):
             continue
+        if names is not None:
+            s = SUPPRESS_RE.sub(" ", s).strip()
+            if not s:
+                continue
         s = INLINE_CODE_RE.sub(" ", s)
         s = MD_IMAGE_RE.sub(" ", s)
         s = MD_LINK_RE.sub(r"\1", s)
@@ -1161,6 +1229,8 @@ def diagnostics(text):
                 SUGGEST["long_paragraph(>6s)"],
             )
         )
+    if suppressed_on:
+        out = [row for row in out if not is_suppressed(row, suppressed_on)]
     out.sort(key=lambda d: (d[0], d[1]))
     return out
 
@@ -1286,7 +1356,17 @@ def format_sarif(name, r, text, only):
 
 
 def report(
-    name, r, as_json, max_score, explain=False, fmt="text", text=None, breakdown=False, only=None
+    name,
+    r,
+    as_json,
+    max_score,
+    explain=False,
+    fmt="text",
+    text=None,
+    breakdown=False,
+    only=None,
+    max_severity=None,
+    severity_text=None,
 ):
     count, metric, label = r["total"], r["total_per100w"], "per 100 words"
     if only == "slop":
@@ -1298,7 +1378,15 @@ def report(
         if text is not None:
             findings = []
             for line_num, cat, match, sug in select(diagnostics(text), only):
-                findings.append({"line": line_num, "rule": cat, "match": match, "suggestion": sug})
+                findings.append(
+                    {
+                        "line": line_num,
+                        "rule": cat,
+                        "match": match,
+                        "suggestion": sug,
+                        "severity": severity_of(cat),
+                    }
+                )
             output[name]["findings"] = findings
         print(json.dumps(output, ensure_ascii=False, indent=2))
     else:
@@ -1327,13 +1415,39 @@ def report(
     elif text is not None and explain and not as_json:
         for line, cat, match, sug in select(diagnostics(text), only):
             print(f"  L{line:<5} {cat:22} {match!r:40} {sug}")
+    failed = False
     if max_score is not None and metric > max_score:
         print(
             f"FAIL {name}: {metric:.2f} {label} " f"is above the limit of {max_score:.2f}",
             file=sys.stderr,
         )
-        return 1
-    return 0
+        failed = True
+    # The severity veto reads the findings, so it works on a stdin run too:
+    # text is None there only to keep findings out of the JSON, not because
+    # the text is missing.
+    gate_text = text if text is not None else severity_text
+    if max_severity is not None and gate_text is not None:
+        limit = SEVERITY_ORDER.index(max_severity)
+        over = [
+            row
+            for row in select(diagnostics(gate_text), only)
+            if SEVERITY_ORDER.index(severity_of(row[1])) > limit
+        ]
+        if over:
+            print(
+                f"FAIL {name}: {len(over)} finding(s) above the tolerated severity "
+                f"'{max_severity}' (--max-severity)",
+                file=sys.stderr,
+            )
+            for row in over[:10]:
+                print(
+                    f"  L{row[0]:<5} {row[1]:22} {severity_of(row[1]):6} {row[2]!r}",
+                    file=sys.stderr,
+                )
+            if len(over) > 10:
+                print(f"  ... and {len(over) - 10} more", file=sys.stderr)
+            failed = True
+    return 1 if failed else 0
 
 
 def run(
@@ -1345,9 +1459,19 @@ def run(
     breakdown=False,
     only=None,
     excess=False,
+    max_severity=None,
 ):
     if not files:
-        return report("<stdin>", lint(sys.stdin.read(), excess=excess), True, max_score, only=only)
+        stdin_text = sys.stdin.read()
+        return report(
+            "<stdin>",
+            lint(stdin_text, excess=excess),
+            True,
+            max_score,
+            only=only,
+            max_severity=max_severity,
+            severity_text=stdin_text,
+        )
     expanded = []
     for f in files:
         expanded += sorted(glob.glob(f)) if any(c in f for c in "*?[") else [f]
@@ -1360,7 +1484,16 @@ def run(
             print(f"ERROR {f}: {exc}", file=sys.stderr)
             return 2
         failed += report(
-            f, lint(text, excess=excess), as_json, max_score, explain, fmt, text, breakdown, only
+            f,
+            lint(text, excess=excess),
+            as_json,
+            max_score,
+            explain,
+            fmt,
+            text,
+            breakdown,
+            only,
+            max_severity,
         )
     return 1 if failed else 0
 
@@ -1382,6 +1515,7 @@ def main(argv):
 
     as_json, max_score, explain, fmt, files = False, None, False, "text", []
     breakdown, only, excess = False, None, False
+    max_severity = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1415,6 +1549,23 @@ def main(argv):
             if only not in ("slop", "cl"):
                 print(f"ERROR: unknown component {only}", file=sys.stderr)
                 return 2
+        elif a == "--max-severity":
+            i += 1
+            if i >= len(argv) or argv[i] not in SEVERITY_ORDER:
+                print(
+                    f"ERROR: --max-severity needs one of {', '.join(SEVERITY_ORDER)}",
+                    file=sys.stderr,
+                )
+                return 2
+            max_severity = argv[i]
+        elif a.startswith("--max-severity="):
+            max_severity = a.split("=", 1)[1]
+            if max_severity not in SEVERITY_ORDER:
+                print(
+                    f"ERROR: --max-severity needs one of {', '.join(SEVERITY_ORDER)}",
+                    file=sys.stderr,
+                )
+                return 2
         elif a == "--max":
             i += 1
             if i >= len(argv):
@@ -1440,7 +1591,7 @@ def main(argv):
         else:
             files.append(a)
         i += 1
-    return run(files, as_json, max_score, explain, fmt, breakdown, only, excess)
+    return run(files, as_json, max_score, explain, fmt, breakdown, only, excess, max_severity)
 
 
 if __name__ == "__main__":

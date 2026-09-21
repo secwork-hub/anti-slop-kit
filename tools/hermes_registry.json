@@ -33,10 +33,10 @@
     },
     {
       "name": "validate_rewrite",
-      "description": "Score a rewrite against its original. Rejects when the score rises or when a number, underscore identifier, or URL disappeared. Does not generate rewrites.",
+      "description": "Score a rewrite against its original. Rejects when the score rises, when a number, underscore identifier, or URL disappeared, or when the rewrite introduced one the source never carried. Does not generate rewrites.",
       "command": "python3 tools/aslint/rewrite_tool.py {original} {rewrite}",
       "inputs": {"original": "source file", "rewrite": "candidate file"},
-      "returns": "verdict accept/reject, score delta, lost tokens"
+      "returns": "verdict accept/reject, score delta, lost tokens, invented tokens"
     },
     {
       "name": "transmit_check",
@@ -44,6 +44,13 @@
       "command": "python3 tools/aslint/transmit_check.py {source} {transmitted} --require \"exact string\" --order TOKEN ...",
       "inputs": {"source": "original text", "transmitted": "text after the hop"},
       "returns": "per-check pass flags and the lists of missing bits"
+    },
+    {
+      "name": "sanitize",
+      "description": "Repair a draft that carries invisible characters from a copy-paste: zero-width spaces, bidi overrides, tag characters, exotic spaces, noncharacters. Preserves emoji and non-Latin joiners. Report by default, --fix to rewrite in place.",
+      "command": "python3 tools/aslint/sanitize_tool.py {path} [--fix] [--normalize-typography]",
+      "inputs": {"path": "file to clean"},
+      "returns": "per-character findings with line, codepoint, name and action (removed, replaced, reported, kept), plus a clean flag that is false only when something needed repair"
     }
   ]
 }

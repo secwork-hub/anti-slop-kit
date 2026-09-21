@@ -1,0 +1,69 @@
+# Third-party notices
+
+anti-slop-kit is MIT licensed, Copyright (c) 2026 Eliza (see LICENSE).
+
+## anti-ai-slop
+
+Portions of this project are derived from
+[anti-ai-slop](https://github.com/misbahsy/anti-ai-slop), MIT licensed:
+
+```
+MIT License
+
+Copyright (c) 2026 anti-ai-slop contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### What is derived, and what changed
+
+`tools/aslint/sanitize_tool.py` — the character tables and the four-way
+delete / contextual / replace / report-only classification are ported from
+anti-ai-slop's `skills/anti-ai-slop/scripts/sanitize.py`. Two substantive
+changes:
+
+1. The contextual joiner test (ZWJ, ZWNJ, variation selectors) uses an explicit
+   range allowlist for "plain text" instead of `ord(ch) < 0x0300`. That cutoff
+   classified Cyrillic, Greek, Hebrew and Arabic as non-plain, so a joiner
+   between two Russian words was never stripped. Russian is a first-class
+   language in this kit.
+2. Typography flattening (curly quotes, ellipsis) is opt-in via
+   `--normalize-typography` instead of unconditional. The Russian rulepack
+   requires guillemets and treats the em dash as legitimate punctuation, so
+   flattening by default would fight our own rules. Guillemets are in no table
+   here and are never touched.
+
+The verdict also differs: `clean` is false only when something needed repair.
+Report-only findings (an em dash) and kept joiners (an emoji ZWJ) do not fail a
+run, because both are correct text in this kit's register.
+
+`tests/test_sanitize_tool.py` — the preserved-grapheme cases (emoji ZWJ
+sequence, variation selector 16, Devanagari ZWNJ) follow that project's
+fixtures; the Cyrillic-adjacent joiner case is ours and asserts the opposite of
+its behaviour.
+
+The severity tier names (`note`, `minor`, `major`) and the shape of the pass
+rule — a score threshold **and** nothing above a tolerated severity — follow the
+same project's design. The mechanism here is independent: tiers are attached to
+existing rule categories and gate through `--max-severity`, alongside a
+violations-per-100-words rate rather than a 0-100 score.
+
+No word lists, phrase lists or rule patterns were copied. This kit's lexicons
+come from ASD-STE100 mechanics, ГОСТ Р 58049-2017 clause 8.2.3, and the pinned
+sources named in each rulepack's `--version` output.

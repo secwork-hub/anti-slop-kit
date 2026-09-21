@@ -190,10 +190,17 @@ def _lint_inprocess(lang: str, text: str, path: str = "<text>") -> Any:
     module = _linter_module(lang)
     if hasattr(module, "lint"):
         result = module.lint(text)
-        result["findings"] = [
-            {"line": line, "rule": rule, "match": match, "suggestion": suggestion}
-            for line, rule, match, suggestion in module.select(module.diagnostics(text), None)
-        ]
+        # A linter that has no severity map yet (es) keeps its old finding
+        # shape, so the wrapper stays byte-identical to that linter's own
+        # --json branch instead of inventing a tier it does not define.
+        severity_of = getattr(module, "severity_of", None)
+        findings = []
+        for line, rule, match, suggestion in module.select(module.diagnostics(text), None):
+            finding = {"line": line, "rule": rule, "match": match, "suggestion": suggestion}
+            if severity_of is not None:
+                finding["severity"] = severity_of(rule)
+            findings.append(finding)
+        result["findings"] = findings
         return result
     return module.lint_text(text, path)
 
@@ -248,6 +255,47 @@ def lost_tokens(source: str, transmitted: str) -> dict[str, list[str]]:
     return {
         group: [tok for tok in src[group] if tok not in set(dst[group])]
         for group in ("numbers", "identifiers", "urls")
+    }
+
+
+def _number_forms(token: str) -> frozenset[str]:
+    """The spellings one numeric value can legitimately take.
+
+    A rewrite that turns "1,000" into "1000", or "1.5" into "1,5", changed
+    the formatting and not the fact. Comparing raw strings would bill that
+    single edit twice: once as a lost token and once as an invented one.
+    The forms collide on purpose ("1.5" and "15" share one), because a veto
+    that fires on formatting is a veto a team switches off, and the residue
+    is what a reading reviewer is for.
+    """
+    return frozenset(
+        {
+            token,
+            token.replace(",", "").replace(".", ""),
+            token.replace(",", "."),
+            token.replace(".", ","),
+        }
+    )
+
+
+def gained_tokens(source: str, transmitted: str) -> dict[str, list[str]]:
+    """The mirror of lost_tokens: specifics the transmission added.
+
+    A number, an underscore identifier or a URL that the source never
+    carried is a claim nobody can trace back to it. That is the one kind of
+    damage a deterministic check can prove without reading a sentence, so it
+    belongs beside the lost tokens rather than after them. Numbers compare
+    through _number_forms; the other two groups compare exactly.
+    """
+    src = fidelity_tokens(source)
+    dst = fidelity_tokens(transmitted)
+    src_forms: set[str] = set()
+    for tok in src["numbers"]:
+        src_forms |= _number_forms(tok)
+    return {
+        "numbers": [tok for tok in dst["numbers"] if not _number_forms(tok) & src_forms],
+        "identifiers": [tok for tok in dst["identifiers"] if tok not in set(src["identifiers"])],
+        "urls": [tok for tok in dst["urls"] if tok not in set(src["urls"])],
     }
 
 

@@ -104,12 +104,13 @@ harness/SKILL.md         separate skill: how to design an agent harness
 evals/                   eval harness: 14 tasks, 4 conditions, scorer, runner
 examples/                five before/after pairs with measured scores
 tests/                   unittest suite, standard library only
-tools/                   JSON wrappers for the five linters
+tools/                   aslint: linter wrappers plus the rewrite, transmit and sanitize tools
 scripts/check.sh         the whole gate: tests, then the sample linters
 hooks/pre-commit         git hook that blocks a commit above the limit
 hooks/pre-push           git hook that runs the whole gate before a push
 .pre-commit-config.example.yaml
 RESULTS.md               measured scores and their limits
+NOTICE                   third-party attribution for the ported sanitizer tables
 CONTRIBUTING.md          how to contribute rules, tests, and fixes
 demo.sh                  one-command demo: samples, findings, tests
 ```
@@ -208,14 +209,41 @@ Exit codes:
 - `1`: at least one file is above the limit
 - `2`: bad option or unreadable file
 
+### Two gates, two questions
+
+`--max` is a rate over the whole text. It cannot see one disqualifying finding
+in a long document: clean paragraphs carry one unsourced claim past any
+threshold. `--max-severity` is the veto that does, and it reads the findings
+rather than the rate.
+
+```sh
+python3 en/ste-lint.py --max 5 --max-severity minor docs/*.md
+```
+
+`--max-severity TIER` fails on any finding strictly above `TIER`, where the
+tiers ascend `note < minor < major`. `major` is reserved for two categories in
+every language: the machine-signature filler (`ai_slop`) and the unsourced
+claim (`marketing_adjective` / `marketing`). Both are information loss rather
+than taste, which is the bar for a veto. Register and rhythm rules stay `minor`
+or `note` and belong to the rate.
+
+The two gates are independent: a file can pass one and fail the other, and a
+CI job that wants both asks for both.
+
 Git hook:
 
 ```sh
 ln -s ../../hooks/pre-commit .git/hooks/pre-commit
 chmod +x hooks/pre-commit
 ANTI_SLOP_MAX=3 git commit          # change the limit for one commit
+ANTI_SLOP_MAX_SEVERITY=minor git commit   # add the severity veto
 git commit --no-verify              # skip the hook
 ```
+
+The veto is off by default in the hook. The files that catalogue the banned
+words, such as `en/SKILL.md` and `docs/llm-slop-signatures.md`, carry major
+findings by design, because naming a word is how a rule is taught. Turn the veto
+on for a tree that has no such file, or overrule those lines explicitly.
 
 For [pre-commit](https://pre-commit.com), copy `.pre-commit-config.example.yaml`
 and adjust the two paths.
@@ -279,6 +307,55 @@ and HTML comments. To exclude prose as well:
 A quoted paragraph that you must not rewrite.
 <!-- anti-slop: on -->
 ```
+
+## Overrule one line
+
+A region marker is the wrong tool for a single false positive: it hides every
+other finding in the block and records nothing about which rule you overruled.
+An inline comment names the rules and covers only its own line:
+
+```markdown
+The parser utilizes the cache. <!-- anti-slop: ignore banned_word -->
+```
+
+`all` overrules every rule on the line. Names are case-insensitive, an unknown
+name matches nothing, and the comment is removed before the scan so it cannot
+create findings of its own. Say why you overruled a rule in the commit message
+or the pull request description. An unexplained suppression is a rule you
+silently switched off.
+
+Suppression steers the findings, and with them the `--max-severity` veto. It
+does not move the per-100-word rate, which is a volume measure over the whole
+text.
+
+## Clean a pasted draft
+
+Text copied out of a chat window carries characters that do not render:
+zero-width spaces, bidi overrides, tag characters, exotic spaces,
+noncharacters. They break grep, diffs, word counts and search indexing. The
+sanitizer reports them and, with `--fix`, removes them:
+
+```sh
+python3 tools/aslint/sanitize_tool.py draft.md            # report only, exit 1 if it needs repair
+python3 tools/aslint/sanitize_tool.py --fix draft.md      # rewrite in place, atomically
+python3 -m tools.aslint.cli --sanitize --fix draft.md     # the same tool through the umbrella CLI
+```
+
+Run it before the linter, because invisible characters are noise in every other
+measurement.
+
+Two rules make it safe on real text:
+
+- A joiner next to emoji, Indic, Arabic, Hebrew, Thai, CJK or Hangul is
+  load-bearing and is kept. A joiner between two Cyrillic words is not, and is
+  stripped.
+- Typography is left alone. Guillemets are never touched, and curly quotes and
+  ellipses flatten only under `--normalize-typography`. The Russian rulepack
+  requires «ёлочки» and treats the em dash as correct punctuation, so a cleaner
+  that flattened them by default would fight the kit's own rules.
+
+The verdict follows the same logic: `clean` is false only when something needed
+repair. A reported em dash and a kept emoji joiner do not fail a run.
 
 ## What the score does not tell you
 
@@ -519,6 +596,8 @@ This project was inspired by:
 - [Hemingway Editor](https://hemingwayapp.com/) - Writing clarity tool
 - [Grammarly](https://www.grammarly.com/) - Writing assistant
 - [Proselint](https://github.com/amperser/proselint/) - Linter for prose
+- [anti-ai-slop](https://github.com/misbahsy/anti-ai-slop) - source of the
+  sanitizer character tables, ported with corrections. See `NOTICE`.
 
 ### Special Thanks
 

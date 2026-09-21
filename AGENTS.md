@@ -63,7 +63,9 @@ have no severity tiers yet and exit 2 on the flag.
    two commits.
 7. Run `bash scripts/check.sh` before every push. GitHub Actions is disabled at
    the account level for this account, so `ci.yml` has never executed a single
-   check run here. Nothing verifies a branch after it leaves the machine.
+   check run here. GitLab CI creates the `gate` job and then fails it with
+   `ci_quota_exceeded` before it starts, so `.gitlab-ci.yml` has never run
+   either. Nothing verifies a branch after it leaves the machine.
 8. Never write a test count or a sample score into prose. Both drifted three
    times, and `tests/test_repo_integrity.py` now fails on either.
 

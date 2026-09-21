@@ -105,6 +105,12 @@ The file is read on startup. <!-- anti-slop: ignore passive_voice -->
 If you overrule a finding and give no reason, you switched the rule off in
 silence.
 
+Do not add your file to `.anti-slop-exempt`. That list is for the files that
+have to carry slop in order to work: a catalogue of the banned words, a "before"
+sample in a gallery, a baseline the linters are calibrated against. Text you
+wrote is none of those, and an entry there switches both gates off for the whole
+file instead of one line.
+
 ## Notes
 
 - ASD-STE100 is a real international standard, Issue 9, dated 15 January 2025. It is owned by ASD and maintained by STEMG. The full specification includes a dictionary of approved words. Request the free copy from asd-ste100.org. The specification text is copyrighted and is not reproduced in this skill.

@@ -8,11 +8,17 @@
 # standard-library scripts with no package on PyPI, so a local entry is honest
 # about what actually runs.
 #
-# --max gates the rate over the whole file, and a long file dilutes it. To veto
-# a single disqualifying finding whatever the rate says, add the second gate:
-#   entry: python3 en/ste-lint.py --max 5 --max-severity minor
-# Only en and ru carry severity tiers. Overrule one line where it stands rather
-# than raising a limit for the whole file:
+# Both gates run, matching hooks/pre-commit: --max is the rate over the whole
+# file, and --max-severity vetoes a single disqualifying finding whatever the
+# rate says. Drop the second flag to run the rate alone. Only en and ru carry
+# severity tiers.
+#
+# This path calls the linters directly and so does not read .anti-slop-exempt.
+# Exempt a path with exclude: instead, the way a catalogue of banned words needs
+# exempting - it has to contain the words it bans:
+#   exclude: '^ru/|^docs/banned-words\.md$'
+# For one line in an otherwise clean file, overrule it where it stands rather
+# than exempting the file that carries it:
 #   <!-- anti-slop: ignore passive_voice -->
 
 repos:
@@ -21,7 +27,7 @@ repos:
       - id: anti-slop-en
         name: anti-slop (English)
         description: Score English prose against ASD-STE100 mechanics.
-        entry: python3 en/ste-lint.py --max 5
+        entry: python3 en/ste-lint.py --max 5 --max-severity minor
         language: system
         types: [markdown]
         exclude: '^ru/'
@@ -29,7 +35,7 @@ repos:
       - id: anti-slop-ru
         name: anti-slop (Russian)
         description: Score Russian prose against GOST R 58049 clause 8.2.3.
-        entry: python3 ru/ru-ste-lint.py --max 5
+        entry: python3 ru/ru-ste-lint.py --max 5 --max-severity minor
         language: system
         types: [markdown]
         files: '^ru/.*\.md$'

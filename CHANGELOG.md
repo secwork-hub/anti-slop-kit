@@ -70,6 +70,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two `marketing_adjective` findings in the prose this branch added are fixed
   rather than exempted: the usage guide subtitle and one 0.1.0 entry both
   asserted a completeness nobody measured.
+- `en/SKILL.md` and `ru/SKILL.md` tell a model not to exempt its own file, which
+  is the cheap way to defeat a gate. `.pre-commit-config.example.yaml` now runs
+  both gates so the example matches the hook, and says that the framework path
+  calls the linters directly and never reads `.anti-slop-exempt`, so a path is
+  exempted there with `exclude:` instead.
+- `AGENTS.md` lists `.anti-slop-exempt` in the layout, next to the hooks it
+  belongs to.
 
 ## [0.3.0] - 2026-09-08
 

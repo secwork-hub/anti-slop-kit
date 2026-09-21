@@ -23,6 +23,7 @@ tests/                                       unittest suite, standard library on
 tools/                                       JSON wrappers for agent harnesses
 scripts/check.sh                             the whole gate in one entry point
 hooks/pre-commit, hooks/pre-push             local git hooks
+.anti-slop-exempt                            paths the hook skips, each with its reason
 RESULTS.md                                   measured scores and their limits
 ```
 

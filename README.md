@@ -106,8 +106,9 @@ examples/                five before/after pairs with measured scores
 tests/                   unittest suite, standard library only
 tools/                   aslint: linter wrappers plus the rewrite, transmit and sanitize tools
 scripts/check.sh         the whole gate: tests, then the sample linters
-hooks/pre-commit         git hook that blocks a commit above the limit
+hooks/pre-commit         git hook: the rate gate and the veto on staged markdown
 hooks/pre-push           git hook that runs the whole gate before a push
+.anti-slop-exempt        paths the hook lets through, each with its reason
 .pre-commit-config.example.yaml
 RESULTS.md               measured scores and their limits
 NOTICE                   third-party attribution for the ported sanitizer tables
@@ -235,15 +236,27 @@ Git hook:
 ```sh
 ln -s ../../hooks/pre-commit .git/hooks/pre-commit
 chmod +x hooks/pre-commit
-ANTI_SLOP_MAX=3 git commit          # change the limit for one commit
-ANTI_SLOP_MAX_SEVERITY=minor git commit   # add the severity veto
-git commit --no-verify              # skip the hook
+ANTI_SLOP_MAX=3 git commit              # change the rate limit for one commit
+ANTI_SLOP_MAX_SEVERITY=note git commit  # tolerate only notes
+ANTI_SLOP_MAX_SEVERITY= git commit      # the rate gate alone, veto off
+git commit --no-verify                  # skip the hook
 ```
 
-The veto is off by default in the hook. The files that catalogue the banned
-words, such as `en/SKILL.md` and `docs/llm-slop-signatures.md`, carry major
-findings by design, because naming a word is how a rule is taught. Turn the veto
-on for a tree that has no such file, or overrule those lines explicitly.
+Both gates run by default. Some files have to carry slop to do their job, and
+those paths are listed in `.anti-slop-exempt` at the repository root: one entry
+per line, `GLOB<TAB>REASON`. An exempt file is not linted at all, so the list is
+for two things only. An exhibit, whose slop is the point: a "before" sample, a
+calibration baseline. And a catalogue, which has to name banned wording to teach
+a rule.
+
+The reason is a field and not a comment, because an exemption is a gate switched
+off for a path and the next reader deserves to know why. `tests/test_exempt_list.py`
+enforces that, plus two more: a glob matching nothing fails, and an entry whose
+files no longer trip the gate fails. The last one is the point. An exemption that
+stops being load-bearing is an exemption to delete.
+
+Your own prose does not belong in the list. Fix the word, or overrule the single
+line where it stands.
 
 For [pre-commit](https://pre-commit.com), copy `.pre-commit-config.example.yaml`
 and adjust the two paths.

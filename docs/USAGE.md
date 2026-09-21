@@ -1,6 +1,6 @@
 # Usage Guide
 
-Comprehensive guide for integrating anti-slop-kit into your documentation workflow.
+Full guide to anti-slop-kit in your documentation workflow.
 
 ## Installation
 
@@ -124,7 +124,42 @@ every language: filler that marks the text as machine-written, and an adjective
 that asserts a quality nobody measured. Both are information loss rather than
 taste, which is the bar for a veto.
 
-The two gates are independent. A CI job that wants both asks for both.
+The two gates are independent. A CI job that wants both asks for both. The git
+hook asks for both by default, at `--max 5 --max-severity minor`.
+
+### Exempting a File
+
+Some files have to carry slop to do their job. A catalogue of banned words that
+must not contain the words it bans teaches nothing, a "before" sample that reads
+well stops being a comparison, and a baseline that gets cleaned falsifies every
+number calibrated against it. Those paths go in `.anti-slop-exempt` at the
+repository root: one entry per line, two TAB-separated fields.
+
+    GLOB<TAB>REASON
+
+An exempt file is not linted at all. There is deliberately no half-exemption
+that keeps the rate gate and drops only the veto. Measured across this
+repository, the one file that fails the veto while passing the rate is a
+catalogue, and every other catalogue fails both gates, so a second kind serves
+one file here and serves it worse. One quoted phrase in an otherwise clean file
+is overruled where it stands, with `<!-- anti-slop: ignore RULE -->`, which also
+leaves the reason in the diff instead of in a list nobody reads.
+
+Globs are shell patterns matched against the path from the repository root, so
+`examples/*/before*.md` and `*/samples/baseline.md` both work. Blank lines and
+lines starting with `#` are ignored. Set `ANTI_SLOP_EXEMPT_FILE` to read a list
+from somewhere else, and `ANTI_SLOP_MAX_SEVERITY=` to an empty value to run the
+rate gate alone.
+
+The reason is a field rather than a comment because an exemption is a gate
+switched off for a path, and the next reader deserves to know why without
+opening a blame. `tests/test_exempt_list.py` enforces three things: an entry
+with no reason fails, a glob that matches nothing fails, and an entry whose
+files no longer trip the gate fails. The last one is the point. An
+exemption that stops being load-bearing is an exemption to delete.
+
+Your own prose does not belong in the list. Fix the word, or overrule the one
+line where it stands and leave the reason in the diff.
 
 ### Cleaning Invisible Characters
 

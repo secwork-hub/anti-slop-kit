@@ -48,6 +48,24 @@ A new *category*, rather than a new word in one that exists, also needs a
 build on the gap. Reserve `major` for wording that loses information whatever
 the context is; register and rhythm belong to the rate, not to a veto.
 
+## How to exempt a file
+
+Add a line to `.anti-slop-exempt`: `GLOB<TAB>REASON`. An exempt file is not
+linted at all, so two cases qualify and they are the only two.
+
+- An exhibit or a calibration fixture. Its slop is the point, so linting it
+  measures nothing: a "before" sample, a baseline.
+- A catalogue. The file has to name banned wording to teach a rule, and a list
+  of words that must not contain those words is not a list.
+
+Your own prose qualifies for neither. Fix the word, or overrule the one line
+with `<!-- anti-slop: ignore RULE -->` and let the diff carry the reason.
+
+The reason field is mandatory and the tests read it. An entry with no reason
+fails, a glob that matches nothing fails, and an entry whose files no longer
+trip the gate fails. Expect to delete exemptions as the files under them get
+cleaned; a list that only grows is a gate that stopped running.
+
 ## How to report a false positive
 
 Open an issue with:

@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rulepack requires guillemets and treats the em dash as correct punctuation.
 - `NOTICE`, naming the MIT project the sanitizer tables are ported from and
   what changed in the port.
+- `.anti-slop-exempt`, the exemption list the hook reads: one entry per line as
+  `GLOB<TAB>REASON`, and an exempt file is not linted at all. Two cases qualify
+  - an exhibit whose slop is the point, and a catalogue that has to name banned
+  wording to teach a rule. Every entry carries its reason in the file itself,
+  and `tests/test_exempt_list.py` fails on an entry with no reason, on a glob
+  that matches nothing, and on an entry whose files no longer trip the gate.
 
 ### Changed
 
@@ -52,6 +58,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-o OUT` still always writes: that file is what the caller asked for.
 - `tools/README.md` lists the sanitizer, `AGENTS.md` documents both gates, and
   `CONTRIBUTING.md` states the severity tier a new category needs.
+- `hooks/pre-commit` runs the severity veto by default, tolerating `minor`. It
+  was opt-in because the catalogues of banned words carry major findings by
+  design; those paths now live in `.anti-slop-exempt`, which is the same fact
+  recorded where the hook reads it. Setting `ANTI_SLOP_MAX_SEVERITY=` to an
+  empty value still switches the veto off and leaves the rate gate running.
+- The hardcoded skip patterns in the hook moved into `.anti-slop-exempt`, so one
+  file is the single place a path is let through and every entry there says why.
+- The hook falls back to the rate gate when a linter carries no severity map,
+  instead of blocking the commit on a flag that linter does not know.
+- Two `marketing_adjective` findings in the prose this branch added are fixed
+  rather than exempted: the usage guide subtitle and one 0.1.0 entry both
+  asserted a completeness nobody measured.
 
 ## [0.3.0] - 2026-09-08
 
@@ -126,7 +144,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Initial project structure
-- Comprehensive CI/CD pipeline
+- Full CI/CD pipeline
 - Pre-commit hooks for code quality
 - Docker support for containerization
 - Automated release workflow with PyPI publishing

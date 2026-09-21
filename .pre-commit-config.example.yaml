@@ -7,6 +7,13 @@
 # The hooks are declared as repo-local on purpose. The linters are plain
 # standard-library scripts with no package on PyPI, so a local entry is honest
 # about what actually runs.
+#
+# --max gates the rate over the whole file, and a long file dilutes it. To veto
+# a single disqualifying finding whatever the rate says, add the second gate:
+#   entry: python3 en/ste-lint.py --max 5 --max-severity minor
+# Only en and ru carry severity tiers. Overrule one line where it stands rather
+# than raising a limit for the whole file:
+#   <!-- anti-slop: ignore passive_voice -->
 
 repos:
   - repo: local

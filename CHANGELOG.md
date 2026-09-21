@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invention veto in `validate_rewrite`. `gained_tokens` reports the numbers,
   underscore identifiers and URLs a rewrite introduced that the source never
   carried, and the verdict rejects on them. Until now the check ran in one
-  direction only, so a rewrite could invent a figure and still be accepted as
-  long as its score fell. A re-formatted number is compared through its
+  direction only, so a rewrite that invented a figure still passed as long as
+  its score fell. A re-formatted number is compared through its
   canonical forms, so one edit is not billed as both a loss and a fabrication.
 - Severity tiers on every English and Russian finding: `note`, `minor`,
   `major`. `major` is reserved for the machine-signature filler (`ai_slop`) and
@@ -46,6 +46,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The English and Russian rulepacks report `calibrated: 2026-09-21`.
 - `tools/hermes_registry.json` registers `sanitize` and describes the invention
   veto under `validate_rewrite`.
+- `sanitize --fix` writes only the files it repaired. A sweep over a repository
+  no longer rewrites the ones that were already clean, and `fixed` reports that
+  a write happened instead of reporting that `--fix` was passed. An explicit
+  `-o OUT` still always writes: that file is what the caller asked for.
+- `tools/README.md` lists the sanitizer, `AGENTS.md` documents both gates, and
+  `CONTRIBUTING.md` states the severity tier a new category needs.
 
 ## [0.3.0] - 2026-09-08
 

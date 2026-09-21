@@ -399,9 +399,12 @@ def main(argv: list[str]) -> int:
     for label, text in inputs:
         cleaned, findings = clean(text, normalize_typography)
         all_findings.extend(findings)
-        dest = out if out is not None else (label if (fix and label is not None) else None)
-        if dest is not None:
-            writes.append((dest, cleaned))
+        # -o OUT is a requested artefact and is always written. --fix is a
+        # repair, so a sweep over a repository touches only what it repaired.
+        if out is not None:
+            writes.append((out, cleaned))
+        elif fix and label is not None and cleaned != text:
+            writes.append((label, cleaned))
 
     wrote = False
     if writes:

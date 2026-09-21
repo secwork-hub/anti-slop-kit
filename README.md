@@ -352,7 +352,7 @@ Two rules make it safe on real text:
 - Typography is left alone. Guillemets are never touched, and curly quotes and
   ellipses flatten only under `--normalize-typography`. The Russian rulepack
   requires «ёлочки» and treats the em dash as correct punctuation, so a cleaner
-  that flattened them by default would fight the kit's own rules.
+  that flattens them by default fights the rules of this kit.
 
 The verdict follows the same logic: `clean` is false only when something needed
 repair. A reported em dash and a kept emoji joiner do not fail a run.

@@ -14,6 +14,7 @@ byte in this file would fail the very gate the tool exists to satisfy.
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -274,6 +275,32 @@ class TestCli(WithTmpDir):
         data = p.read_bytes()
         self.assertEqual(data, b"ab\r\nc d\r\n")
         self.assertIn(b"\r\n", data)
+
+    def test_fix_on_a_clean_file_leaves_it_alone(self):
+        """--fix is a repair, not a touch. -o is a requested artefact.
+
+        A sweep over a repository must not rewrite the files it found clean:
+        every rewrite bumps mtime and shows up in a diff as a change to
+        nothing. An explicit -o OUT is the caller asking for that file, so it
+        is written whether or not anything needed repair.
+        """
+        p = self.tmp_path / "clean.md"
+        p.write_bytes(b"plain ascii text\n")
+        old = 1_000_000_000
+        os.utime(p, (old, old))
+
+        rc, out = captured(sanitize_tool.main, [str(p), "--fix"])
+        self.assertEqual(rc, 0)
+        obj = json.loads(out)
+        self.assertTrue(obj["clean"])
+        self.assertFalse(obj["fixed"])
+        self.assertEqual(int(p.stat().st_mtime), old)
+
+        dst = self.tmp_path / "copy.md"
+        rc2, out2 = captured(sanitize_tool.main, [str(p), "-o", str(dst)])
+        self.assertEqual(rc2, 0)
+        self.assertTrue(json.loads(out2)["fixed"])
+        self.assertEqual(dst.read_bytes(), b"plain ascii text\n")
 
     def test_fix_with_two_files_fixes_each_in_place(self):
         a = self.tmp_path / "a.md"

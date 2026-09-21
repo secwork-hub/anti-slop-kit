@@ -37,10 +37,16 @@ python3 es/es-ste-lint.py --max 2 es/samples/skill.md
 python3 de/de-ste-lint.py --max 2 de/samples/ste.md
 python3 fr/fr-ste-lint.py --max 2 fr/samples/ste.md
 python3 evals/score.py                          # score evals/tasks, JSON summary on stdout
+python3 tools/aslint/sanitize_tool.py DRAFT.md   # report invisible characters
+python3 tools/aslint/sanitize_tool.py DRAFT.md --fix
+python3 en/ste-lint.py --max 5 --max-severity minor DRAFT.md
 ```
 
-Exit codes for every linter: 0 at or below the limit, 1 above it, 2 bad option
-or unreadable file.
+Exit codes for every linter: 0 passed, 1 failed a gate, 2 bad option or
+unreadable file. `--max` gates the rate over the whole text; `--max-severity`
+gates the worst single finding. The two are independent, because clean
+paragraphs dilute a rate and hide one disqualifying line. `es`, `de` and `fr`
+have no severity tiers yet and exit 2 on the flag.
 
 ## Rules
 
@@ -66,6 +72,12 @@ or unreadable file.
 Do not report a task as done until the test suite passes and the clean-sample
 commands print the expected scores. State the numbers you saw. Do not claim a
 command ran unless its output is in front of you.
+
+A rate under `--max` is not a pass by itself. Run `--max-severity minor` on the
+same text before calling it clean: the rate averages over the whole document, so
+one machine-signature sentence in a long file stays under the limit. Overruling
+a finding is done per line with `<!-- anti-slop: ignore RULE -->`, in the commit
+that needs it, not by raising a limit.
 
 ## Out of scope
 

@@ -41,6 +41,13 @@ These come from `AGENTS.md`, restated for humans:
 4. Make the same class of change in the other linters where an equivalent exists.
 5. Add a test in the same commit.
 
+A new *category*, rather than a new word in one that exists, also needs a
+`SEVERITY` tier in every linter that carries the map (`en`, `ru`): `note`,
+`minor` or `major`. A category missing from the map runs as `minor` and
+`tests/test_severity_gate.py::test_every_category_has_a_severity` fails the
+build on the gap. Reserve `major` for wording that loses information whatever
+the context is; register and rhythm belong to the rate, not to a veto.
+
 ## How to report a false positive
 
 Open an issue with:

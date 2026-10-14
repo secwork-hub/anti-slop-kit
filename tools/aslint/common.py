@@ -172,7 +172,9 @@ def _linter_module(lang: str) -> Any:
     return module
 
 
-def _lint_inprocess(lang: str, text: str, path: str = "<text>") -> Any:
+def _lint_inprocess(
+    lang: str, text: str, path: str = "<text>", off: list[str] | None = None
+) -> Any:
     """Run one linter on one string and return its --json payload value.
 
     Two linter interfaces exist and both are the linters' own:
@@ -188,17 +190,22 @@ def _lint_inprocess(lang: str, text: str, path: str = "<text>") -> Any:
     the CLI they replace.
     """
     module = _linter_module(lang)
-    if hasattr(module, "lint"):
-        result = module.lint(text)
-        result["findings"] = [
-            {"line": line, "rule": rule, "match": match, "suggestion": suggestion}
-            for line, rule, match, suggestion in module.select(module.diagnostics(text), None)
-        ]
-        return result
-    return module.lint_text(text, path)
+    previous_off = getattr(module, "_OFF", set())
+    module._OFF = set(off or ())
+    try:
+        if hasattr(module, "lint"):
+            result = module.lint(text)
+            result["findings"] = [
+                {"line": line, "rule": rule, "match": match, "suggestion": suggestion}
+                for line, rule, match, suggestion in module.select(module.diagnostics(text), None)
+            ]
+            return result
+        return module.lint_text(text, path)
+    finally:
+        module._OFF = previous_off
 
 
-def run_linter(lang: str, path: str) -> Any:
+def run_linter(lang: str, path: str, off: list[str] | None = None) -> Any:
     """Run one linter on one file, return its --json payload value.
 
     The linter module is loaded in-process and cached, so a batch of files
@@ -208,10 +215,12 @@ def run_linter(lang: str, path: str) -> Any:
     """
     _linter_module(lang)  # resolve first: an unknown language must not touch the file
     text = Path(path).read_text(encoding="utf-8")
-    return _lint_inprocess(lang, text, path)
+    return _lint_inprocess(lang, text, path, off=off)
 
 
-def lint_text(text: str, lang: str | None = None) -> tuple[str, Any]:
+def lint_text(
+    text: str, lang: str | None = None, off: list[str] | None = None
+) -> tuple[str, Any]:
     """Lint a string. Returns (lang, result).
 
     The linters take text, so nothing is written to disk: a linter that
@@ -220,7 +229,40 @@ def lint_text(text: str, lang: str | None = None) -> tuple[str, Any]:
     """
     if lang is None:
         lang = detect_lang(text)
-    return lang, _lint_inprocess(lang, text)
+    return lang, _lint_inprocess(lang, text, off=off)
+
+
+def load_off_rules(root: str | None = None) -> list[str]:
+    """Rule ids switched off by .anti-slop.yaml in ``root`` (default: cwd).
+
+    The config is a fixed subset: a ``rules:`` mapping whose values are
+    the string ``off``. Any other value is an error - a typo must not
+    silently keep a rule on. Unknown rule ids are ignored: they may
+    belong to a newer linter than the one running.
+    """
+    path = Path(root) / ".anti-slop.yaml" if root else Path.cwd() / ".anti-slop.yaml"
+    if not path.is_file():
+        return []
+    off: list[str] = []
+    in_rules = False
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if raw.strip() == "rules:":
+            in_rules = True
+            continue
+        if not in_rules:
+            continue
+        if raw.startswith("  ") and ":" in raw:
+            name, _, value = raw.strip().partition(":")
+            if value.strip() != "off":
+                raise ValueError(
+                    f"{path}: rule {name.strip()!r} must be 'off', "
+                    f"got {value.strip()!r}"
+                )
+            off.append(name.strip())
+            continue
+        if raw.strip():
+            in_rules = False  # the next top-level key ends the section
+    return sorted(set(off))
 
 
 def fidelity_tokens(text: str) -> dict[str, list[str]]:

@@ -30,9 +30,9 @@ import sys
 from typing import Any
 
 try:  # package import or direct script run
-    from tools.aslint.common import lint_text
+    from tools.aslint.common import lint_text, load_off_rules
 except ImportError:
-    from common import lint_text  # type: ignore[no-redef]
+    from common import lint_text, load_off_rules  # type: ignore[no-redef]
 
 PROSE_SUFFIXES = {".md", ".mdx", ".rst", ".txt", ".adoc"}
 DEFAULT_MAX = 2.0
@@ -63,7 +63,12 @@ def _proposed_path(tool_input: dict[str, Any]) -> str:
     return path if isinstance(path, str) else ""
 
 
-def gate(payload: dict[str, Any], max_per100w: float, lang: str | None = None) -> int:
+def gate(
+    payload: dict[str, Any],
+    max_per100w: float,
+    lang: str | None = None,
+    off: list[str] | None = None,
+) -> int:
     """Lint the proposed prose. Returns the hook exit code."""
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -74,7 +79,7 @@ def gate(payload: dict[str, Any], max_per100w: float, lang: str | None = None) -
     text = _proposed_text(tool_input)
     if not text.strip():
         return 0
-    _, result = lint_text(text, lang)
+    _, result = lint_text(text, lang, off=off)
     score = result.get("total_per100w", 0.0)
     if score <= max_per100w:
         return 0
@@ -115,12 +120,17 @@ def main(argv: list[str]) -> int:
             return 2
         i += 1
     try:
+        off = load_off_rules()
+    except ValueError as exc:
+        print(f"pre_tool: {exc}", file=sys.stderr)
+        return 2
+    try:
         payload = json.loads(sys.stdin.read())
     except json.JSONDecodeError:
         return 0  # fail open on format drift
     if not isinstance(payload, dict):
         return 0
-    return gate(payload, max_per100w, lang)
+    return gate(payload, max_per100w, lang, off=off)
 
 
 if __name__ == "__main__":

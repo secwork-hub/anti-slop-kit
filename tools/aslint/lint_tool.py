@@ -44,6 +44,7 @@ try:  # package import (tests, harness registry) or direct script run
         detect_lang_with_confidence,
         emit,
         lint_text,
+        load_off_rules,
         run_linter,
     )
     from tools.aslint.custom_rules import (
@@ -60,6 +61,7 @@ except ImportError:
         detect_lang_with_confidence,
         emit,
         lint_text,
+        load_off_rules,
         run_linter,
     )
     from custom_rules import (  # type: ignore[no-redef]
@@ -129,7 +131,10 @@ def _apply_custom_to_result(
 
 
 def lint_file(
-    path: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
+    path: str,
+    lang: str | None = None,
+    custom_rules: list[dict[str, Any]] | None = None,
+    off: list[str] | None = None,
 ) -> dict[str, Any]:
     """Lint one file. Returns the tool result dict. Relative paths
     resolve against the caller's working directory, not the kit root."""
@@ -143,7 +148,7 @@ def lint_file(
         "tool": "lint_file",
         "path": str(path),
         "lang": lang,
-        "result": _slim(run_linter(lang, str(pathlib.Path(path).resolve()))),
+        "result": _slim(run_linter(lang, str(pathlib.Path(path).resolve()), off=off)),
     }
     if lang_confidence is not None:
         # Auto-detect only: an explicit --lang leaves the output untouched.
@@ -161,14 +166,17 @@ def lint_file(
 
 
 def lint_text_tool(
-    text: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
+    text: str,
+    lang: str | None = None,
+    custom_rules: list[dict[str, Any]] | None = None,
+    off: list[str] | None = None,
 ) -> dict[str, Any]:
     """Lint a string. Same shape as lint_file, path is '<text>'."""
     lang_confidence: float | None = None
     lang_warning: str | None = None
     if lang is None:
         lang, lang_confidence, lang_warning = detect_lang_with_confidence(text)
-    used, result = lint_text(text, lang)
+    used, result = lint_text(text, lang, off=off)
     slim = _slim(result)
     signals = prose_signals(text)
     slim["prose_signals"] = signals
@@ -244,7 +252,10 @@ def _gate_result(
 
 
 def _main_baseline_write(
-    files: list[str], lang: str | None, custom_rules: list[dict[str, Any]] | None
+    files: list[str],
+    lang: str | None,
+    custom_rules: list[dict[str, Any]] | None,
+    off: list[str] | None = None,
 ) -> int:
     root = os.getcwd()
     try:
@@ -254,7 +265,7 @@ def _main_baseline_write(
         return 2
     written = []
     try:
-        for result in _lint_files(files, lang, custom_rules):
+        for result in _lint_files(files, lang, custom_rules, off=off):
             score = result["result"].get("total_per100w")
             key = _key(result["path"], root)
             data["files"][key] = {"per100w": score, "lang": result["lang"]}
@@ -292,7 +303,10 @@ _PARALLEL_MIN_FILES = 16
 
 
 def _lint_files(
-    files: list[str], lang: str | None, custom_rules: list[dict[str, Any]] | None
+    files: list[str],
+    lang: str | None,
+    custom_rules: list[dict[str, Any]] | None,
+    off: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Lint every file in the order given, pooling only a batch worth pooling.
 
@@ -308,14 +322,14 @@ def _lint_files(
     exactly the error the loop reported.
     """
     if len(files) < _PARALLEL_MIN_FILES:
-        return [lint_file(f, lang, custom_rules) for f in files]
+        return [lint_file(f, lang, custom_rules, off=off) for f in files]
 
     # Imported here rather than at module scope: concurrent.futures costs more
     # to import than a small batch costs to lint, and small batches are the norm.
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor() as pool:
-        return list(pool.map(lint_file, files, repeat(lang), repeat(custom_rules)))
+        return list(pool.map(lint_file, files, repeat(lang), repeat(custom_rules), repeat(off)))
 
 
 def main(argv: list[str]) -> int:
@@ -386,13 +400,19 @@ def main(argv: list[str]) -> int:
                 emit({"ok": False, "tool": "lint", "error": f"custom rules error: {e}"})
                 return 2
 
+    try:
+        off = load_off_rules()
+    except ValueError as exc:
+        emit({"ok": False, "tool": "lint", "error": str(exc)})
+        return 2
+
     if baseline_write:
         if use_stdin or not files:
             emit({"ok": False, "tool": "baseline_write",
                   "error": "--baseline-write needs file arguments "
                            "(stdin text has no path to key on)"})
             return 2
-        return _main_baseline_write(files, lang, custom_rules)
+        return _main_baseline_write(files, lang, custom_rules, off=off)
 
     if baseline_gate and use_stdin:
         emit({"ok": False, "tool": "lint",
@@ -414,8 +434,8 @@ def main(argv: list[str]) -> int:
     results: list[dict[str, Any]] = []
     try:
         if use_stdin:
-            results.append(lint_text_tool(sys.stdin.read(), lang, custom_rules))
-        results.extend(_lint_files(files, lang, custom_rules))
+            results.append(lint_text_tool(sys.stdin.read(), lang, custom_rules, off=off))
+        results.extend(_lint_files(files, lang, custom_rules, off=off))
     except (OSError, UnicodeDecodeError) as exc:
         emit({"ok": False, "tool": "lint", "error": str(exc)})
         return 2

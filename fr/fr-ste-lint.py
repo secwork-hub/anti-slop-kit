@@ -140,6 +140,9 @@ def find_violations(text):
     return violations
 
 
+_OFF = set()  # rule types listed here are dropped from findings and the score
+
+
 def lint_text(text, path="<text>"):
     """Lint a string. Same result shape as lint_file, reported under ``path``.
 
@@ -148,7 +151,7 @@ def lint_text(text, path="<text>"):
     the score lives in exactly one place.
     """
     word_count = count_words(text)
-    violations = find_violations(text)
+    violations = [v for v in find_violations(text) if v["type"] not in _OFF]
 
     score = (len(violations) / word_count * 100) if word_count > 0 else 0
 
@@ -193,6 +196,7 @@ def main(argv=None):
     json_output = False
     explain = False
 
+    _OFF.clear()
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -216,6 +220,14 @@ def main(argv=None):
             json_output = True
         elif arg == "--explain":
             explain = True
+        elif arg == "--off":
+            i += 1
+            if i >= len(argv):
+                print("Error: --off needs rule names", file=sys.stderr)
+                sys.exit(2)
+            _OFF.update(x.strip() for x in argv[i].split(",") if x.strip())
+        elif arg.startswith("--off="):
+            _OFF.update(x.strip() for x in arg.split("=", 1)[1].split(",") if x.strip())
         elif arg.startswith("--"):
             print("Error: unknown option %s" % arg, file=sys.stderr)
             sys.exit(2)

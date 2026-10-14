@@ -868,6 +868,10 @@ PHRASE_GROUPS = (
 # controlled-language: correct for manuals, advisory for prose.
 SLOP_CATEGORIES = tuple(cat for cat, _ in PHRASE_GROUPS)
 
+# Rule ids in _OFF are dropped from counts, findings and the gate.
+# Populated by --off on the CLI and by the wrapper config in-process.
+_OFF: set = set()
+
 
 def categorised_matches(text, groups=PHRASE_GROUPS):
     """Return [(category, phrase, span)], one charge per span (issue #21).
@@ -953,8 +957,11 @@ def lint(text, excess=False):
     paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
     v["long_paragraph(>6s)"] = sum(1 for p in paras if len(sentences(p)) > 6)
 
+    for rule in _OFF:
+        v.pop(rule, None)
+
     total = sum(v.values())
-    slop = sum(v[cat] for cat in SLOP_CATEGORIES)
+    slop = sum(v.get(cat, 0) for cat in SLOP_CATEGORIES)
     result = {
         "words": words,
         "sentences": len(sents),
@@ -1176,6 +1183,7 @@ def select(rows, only):
     every controlled-language finding and still reported the combined score,
     so the output argued for edits the gate was not asking for.
     """
+    rows = [row for row in rows if row[1] not in _OFF]
     if only not in ("slop", "cl"):
         return rows
     want_slop = only == "slop"
@@ -1382,6 +1390,7 @@ def main(argv):
 
     as_json, max_score, explain, fmt, files = False, None, False, "text", []
     breakdown, only, excess = False, None, False
+    _OFF.clear()
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1431,6 +1440,14 @@ def main(argv):
             except ValueError:
                 print("ERROR: --max needs a number", file=sys.stderr)
                 return 2
+        elif a == "--off":
+            i += 1
+            if i >= len(argv):
+                print("ERROR: --off needs rule names", file=sys.stderr)
+                return 2
+            _OFF.update(x.strip() for x in argv[i].split(",") if x.strip())
+        elif a.startswith("--off="):
+            _OFF.update(x.strip() for x in a.split("=", 1)[1].split(",") if x.strip())
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0

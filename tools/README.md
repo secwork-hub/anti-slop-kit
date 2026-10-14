@@ -61,6 +61,23 @@ Each result carries a `baseline` block: `status` (`pass`, `fail`,
 `untracked-pass`, `untracked-fail`), the `limit` and the current
 `score`.
 
+## .anti-slop.yaml
+
+A `rules:` mapping in `.anti-slop.yaml` (current directory) disables
+noisy built-in rules everywhere at once: the linters' `--off` flag, the
+wrappers, the baseline and the write-time gate all read the same set.
+
+```yaml
+rules:
+  semicolon: off
+  passive_voice: off
+```
+
+Values other than `off` are an error, not a warning: a typo must not
+silently keep a rule on. Unknown rule ids are ignored — they may belong
+to a newer linter than the one running. The linters also take the set
+directly: `--off semicolon,contraction`.
+
 ## validate_rewrite
 
 A rewrite passes when both hold:

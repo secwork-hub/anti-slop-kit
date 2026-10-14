@@ -97,6 +97,10 @@ TECHNICAL_STEMS = (
 # problems. Everything else is controlled-language mechanics.
 SLOP_CATEGORIES = ("clerical_phrase", "marketing_language", "ai_slop", "hedge_word")
 
+# Rule ids in _OFF are dropped from counts, findings and the gate.
+# Populated by --off on the CLI and by the wrapper config in-process.
+_OFF: set = set()
+
 SUGGEST = {
     "clerical_phrase": "Use la forma directa, sin fórmula administrativa.",
     "marketing_language": "Elimine el adjetivo o dé el dato que lo prueba.",
@@ -139,6 +143,9 @@ def lint(text):
         if not _technical(m.group(0))
     )
 
+    for rule in _OFF:
+        v.pop(rule, None)
+
     total = sum(v.values())
     longest = max(len(s.split()) for s in sentences) if sentences else 0
     result = {
@@ -154,7 +161,7 @@ def lint(text):
     def per100(x):
         return round(x * 100.0 / words, 2) if words > 0 else 0
 
-    slop = sum(v[cat] for cat in SLOP_CATEGORIES)
+    slop = sum(v.get(cat, 0) for cat in SLOP_CATEGORIES)
     result["sentences"] = len([s for s in sentences if s.strip()])
     result["per100w"] = {k: per100(x) for k, x in v.items()}
     result["slop"] = slop
@@ -232,6 +239,7 @@ def diagnostics(text):
 
 def select(rows, only):
     """Keep the diagnostics that belong to the component being gated (#271)."""
+    rows = [row for row in rows if row[1] not in _OFF]
     if only not in ("slop", "cl"):
         return rows
     want_slop = only == "slop"
@@ -264,6 +272,7 @@ def main(argv):
 
     as_json, max_score = False, None
     explain, breakdown, only = False, False, None
+    _OFF.clear()
     files = []
     i = 0
     while i < len(argv):
@@ -301,6 +310,14 @@ def main(argv):
             except ValueError:
                 print("ERROR: --max needs a number", file=sys.stderr)
                 return 2
+        elif a == "--off":
+            i += 1
+            if i >= len(argv):
+                print("ERROR: --off needs rule names", file=sys.stderr)
+                return 2
+            _OFF.update(x.strip() for x in argv[i].split(",") if x.strip())
+        elif a.startswith("--off="):
+            _OFF.update(x.strip() for x in a.split("=", 1)[1].split(",") if x.strip())
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0

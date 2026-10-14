@@ -6,19 +6,34 @@ Usage:
     python3 tools/aslint/lint_tool.py --lang ru draft.md
     python3 tools/aslint/lint_tool.py --rules path/to/rules.yaml draft.md
 
-Output: one JSON object on stdout. Exit codes: 0 ran, 2 bad arguments
-or unreadable input. Language defaults to auto-detect per input
-(Cyrillic routes to the Russian linter; en/es/de/fr compete on
-function-word markers). Auto-detect adds lang_confidence and, when a
-foreign language showed signal but too little to route, lang_warning
-naming the --lang override; that warning also goes to stderr so the
-English fallback is never silent. An explicit --lang adds neither field.
+Baseline (grandfather the current state, gate on regressions only):
+    python3 tools/aslint/lint_tool.py --baseline-write draft.md ...
+    python3 tools/aslint/lint_tool.py --baseline [--max 2.0] draft.md ...
+    python3 tools/aslint/lint_tool.py --baseline-prune
+
+The baseline lives in .anti-slop-baseline.json in the current
+directory, keyed by paths relative to it. --baseline gates each file
+at its recorded score: the verdict turns negative only when the text
+scores worse than it did at write time. Files with no baseline entry
+gate at --max (default 2.0). --baseline-prune drops entries whose
+files no longer exist.
+
+Output: one JSON object on stdout. Exit codes: 0 ran and passed,
+1 ran and a baseline gate failed, 2 bad arguments or unreadable input.
+Language defaults to auto-detect per input (Cyrillic routes to the
+Russian linter; en/es/de/fr compete on function-word markers).
+Auto-detect adds lang_confidence and, when a foreign language showed
+signal but too little to route, lang_warning naming the --lang
+override; that warning also goes to stderr so the English fallback is
+never silent. An explicit --lang adds neither field.
 
 Importable API: lint_file(path, lang=None), lint_text(text, lang=None).
 """
 
 from __future__ import annotations
 
+import json
+import os
 import pathlib
 import sys
 from itertools import repeat
@@ -56,6 +71,14 @@ except ImportError:
     )
     from model_signatures import model_signatures  # type: ignore[no-redef]
     from prose_signals import prose_signals  # type: ignore[no-redef]
+
+BASELINE_NAME = ".anti-slop-baseline.json"
+BASELINE_VERSION = 1
+DEFAULT_UNTRACKED_LIMIT = 2.0
+
+
+class BaselineError(Exception):
+    """The baseline file is unreadable or malformed. Exit code 2."""
 
 
 def _slim(result: dict[str, Any]) -> dict[str, Any]:
@@ -108,7 +131,8 @@ def _apply_custom_to_result(
 def lint_file(
     path: str, lang: str | None = None, custom_rules: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
-    """Lint one file. Returns the tool result dict."""
+    """Lint one file. Returns the tool result dict. Relative paths
+    resolve against the caller's working directory, not the kit root."""
     text = pathlib.Path(path).read_text(encoding="utf-8")
     lang_confidence: float | None = None
     lang_warning: str | None = None
@@ -119,7 +143,7 @@ def lint_file(
         "tool": "lint_file",
         "path": str(path),
         "lang": lang,
-        "result": _slim(run_linter(lang, path)),
+        "result": _slim(run_linter(lang, str(pathlib.Path(path).resolve()))),
     }
     if lang_confidence is not None:
         # Auto-detect only: an explicit --lang leaves the output untouched.
@@ -168,6 +192,99 @@ def lint_text_tool(
     return final_result
 
 
+def _baseline_path(root: str) -> pathlib.Path:
+    return pathlib.Path(root) / BASELINE_NAME
+
+
+def _baseline_load(root: str) -> dict[str, Any]:
+    """Read the baseline. A missing file is an empty baseline."""
+    p = _baseline_path(root)
+    if not p.is_file():
+        return {"version": BASELINE_VERSION, "files": {}}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BaselineError("cannot read %s: %s" % (p, exc))
+    if not isinstance(data, dict) or not isinstance(data.get("files"), dict):
+        raise BaselineError("not a baseline file: %s" % p)
+    return data
+
+
+def _baseline_save(root: str, data: dict[str, Any]) -> None:
+    _baseline_path(root).write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+
+
+def _key(path: str, root: str) -> str:
+    """The baseline key: path relative to the baseline's directory."""
+    rel = os.path.relpath(os.path.abspath(path), root)
+    return pathlib.PurePath(rel).as_posix()
+
+
+def _gate_result(
+    result: dict[str, Any], baseline: dict[str, Any], root: str, untracked_limit: float | None
+) -> dict[str, Any]:
+    """Attach the baseline verdict to one lint result."""
+    score = result["result"].get("total_per100w")
+    key = _key(result["path"], root)
+    entry = baseline["files"].get(key)
+    if entry is None:
+        limit = untracked_limit
+        status = "untracked-pass"
+        if limit is not None and score is not None and score > limit:
+            status = "untracked-fail"
+    else:
+        limit = entry.get("per100w")
+        status = "pass"
+        if score is not None and limit is not None and score > limit:
+            status = "fail"
+    result["baseline"] = {"status": status, "limit": limit, "score": score}
+    return result
+
+
+def _main_baseline_write(
+    files: list[str], lang: str | None, custom_rules: list[dict[str, Any]] | None
+) -> int:
+    root = os.getcwd()
+    try:
+        data = _baseline_load(root)
+    except BaselineError as exc:
+        emit({"ok": False, "tool": "baseline_write", "error": str(exc)})
+        return 2
+    written = []
+    try:
+        for result in _lint_files(files, lang, custom_rules):
+            score = result["result"].get("total_per100w")
+            key = _key(result["path"], root)
+            data["files"][key] = {"per100w": score, "lang": result["lang"]}
+            written.append({"path": key, "per100w": score})
+    except (OSError, UnicodeDecodeError) as exc:
+        emit({"ok": False, "tool": "baseline_write", "error": str(exc)})
+        return 2
+    _baseline_save(root, data)
+    emit({"ok": True, "tool": "baseline_write", "file": BASELINE_NAME,
+          "written": written, "total_entries": len(data["files"])})
+    return 0
+
+
+def _main_baseline_prune() -> int:
+    root = os.getcwd()
+    try:
+        data = _baseline_load(root)
+    except BaselineError as exc:
+        emit({"ok": False, "tool": "baseline_prune", "error": str(exc)})
+        return 2
+    kept = {k: v for k, v in data["files"].items()
+            if (pathlib.Path(root) / k).is_file()}
+    removed = sorted(set(data["files"]) - set(kept))
+    data["files"] = kept
+    _baseline_save(root, data)
+    emit({"ok": True, "tool": "baseline_prune", "removed": removed,
+          "total_entries": len(kept)})
+    return 0
+
+
 # Below this many files the loop beats the pool, because starting a process
 # pool costs more than linting a handful of short documents. The gate keeps
 # the common case -- an agent handing over one draft -- off the pool entirely.
@@ -206,6 +323,8 @@ def main(argv: list[str]) -> int:
     use_stdin = False
     files: list[str] = []
     rules_paths: list[str] = []
+    baseline_write = baseline_gate = baseline_prune = False
+    max_limit: float | None = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -223,6 +342,19 @@ def main(argv: list[str]) -> int:
                 emit({"ok": False, "tool": "lint", "error": "--rules needs a path"})
                 return 2
             rules_paths.append(argv[i])
+        elif a == "--max":
+            i += 1
+            try:
+                max_limit = float(argv[i])
+            except (IndexError, ValueError):
+                emit({"ok": False, "tool": "lint", "error": "--max needs a number"})
+                return 2
+        elif a == "--baseline-write":
+            baseline_write = True
+        elif a == "--baseline":
+            baseline_gate = True
+        elif a == "--baseline-prune":
+            baseline_prune = True
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -232,6 +364,9 @@ def main(argv: list[str]) -> int:
         else:
             files.append(a)
         i += 1
+
+    if baseline_prune:
+        return _main_baseline_prune()
 
     # Load custom rules if specified or auto-discover
     custom_rules: list[dict[str, Any]] | None = None
@@ -251,6 +386,31 @@ def main(argv: list[str]) -> int:
                 emit({"ok": False, "tool": "lint", "error": f"custom rules error: {e}"})
                 return 2
 
+    if baseline_write:
+        if use_stdin or not files:
+            emit({"ok": False, "tool": "baseline_write",
+                  "error": "--baseline-write needs file arguments "
+                           "(stdin text has no path to key on)"})
+            return 2
+        return _main_baseline_write(files, lang, custom_rules)
+
+    if baseline_gate and use_stdin:
+        emit({"ok": False, "tool": "lint",
+              "error": "--baseline needs files "
+                       "(stdin text has no path to key on)"})
+        return 2
+
+    untracked_limit = (max_limit if max_limit is not None
+                       else DEFAULT_UNTRACKED_LIMIT)
+    root = os.getcwd()
+    baseline: dict[str, Any] | None = None
+    if baseline_gate:
+        try:
+            baseline = _baseline_load(root)
+        except BaselineError as exc:
+            emit({"ok": False, "tool": "lint", "error": str(exc)})
+            return 2
+
     results: list[dict[str, Any]] = []
     try:
         if use_stdin:
@@ -259,6 +419,9 @@ def main(argv: list[str]) -> int:
     except (OSError, UnicodeDecodeError) as exc:
         emit({"ok": False, "tool": "lint", "error": str(exc)})
         return 2
+    if baseline is not None:
+        results = [_gate_result(r, baseline, root, untracked_limit)
+                   for r in results]
     if not results:
         emit({"ok": False, "tool": "lint", "error": "give a file or --stdin"})
         return 2
@@ -275,7 +438,9 @@ def main(argv: list[str]) -> int:
         output["custom_rules_loaded"] = len(custom_rules)
 
     emit(output)
-    return 0
+    failed = any(r.get("baseline", {}).get("status", "").endswith("fail")
+                 for r in results)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

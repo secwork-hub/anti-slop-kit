@@ -40,6 +40,27 @@ Cyrillic apart, and a wrong guess is worse than an explicit flag.
 machine readers. The tests in `tests/test_hermes_tools.py` keep the
 registry honest.
 
+## baseline
+
+Legacy prose should not block the gate forever. `--baseline-write`
+records each file's current score in `.anti-slop-baseline.json` (in the
+current directory, keyed by paths relative to it). From then on
+`--baseline` gates a file at its recorded score instead of a global
+limit: the verdict turns negative only when the text scores worse than
+it did at write time. Files with no baseline entry gate at `--max`
+(default 2.0, matching the CI sample convention). `--baseline-prune`
+drops entries whose files no longer exist.
+
+```sh
+python3 tools/aslint/lint_tool.py --baseline-write docs/*.md
+python3 tools/aslint/lint_tool.py --baseline docs/*.md   # exit 1 on regressions
+python3 tools/aslint/lint_tool.py --baseline-prune
+```
+
+Each result carries a `baseline` block: `status` (`pass`, `fail`,
+`untracked-pass`, `untracked-fail`), the `limit` and the current
+`score`.
+
 ## validate_rewrite
 
 A rewrite passes when both hold:
@@ -81,3 +102,31 @@ python3 tools/aslint/rewrite_tool.py original.md rewrite.md
 python3 tools/aslint/transmit_check.py source.md transmitted.md \
     --require "port 8443" --order alpha gamma
 ```
+
+## MCP server
+
+`aslint --mcp` (or `python3 tools/aslint/mcp_server.py`) serves the same
+four tools over the MCP stdio transport: newline-delimited JSON-RPC 2.0,
+stdout carries only protocol messages. Any MCP client can call
+`slop_lint_text`, `slop_lint_file`, `slop_validate_rewrite` and
+`slop_transmit_check`; tool results are the same JSON dicts the CLIs
+print. A failing tool (unreadable file, linter error) comes back as an
+`isError` result, not a protocol error.
+
+Client config entry (Claude Code, Cursor, any stdio client):
+
+```json
+{
+  "mcpServers": {
+    "anti-slop-kit": {
+      "command": "aslint",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Protocol versions `2024-11-05`, `2025-03-26` and `2025-06-18` are
+recognised; an unknown requested version negotiates down to the newest
+supported one. Batch requests are answered as a batch; notifications get
+no reply. Tests: `tests/test_mcp_server.py`.

@@ -130,3 +130,38 @@ Protocol versions `2024-11-05`, `2025-03-26` and `2025-06-18` are
 recognised; an unknown requested version negotiates down to the newest
 supported one. Batch requests are answered as a batch; notifications get
 no reply. Tests: `tests/test_mcp_server.py`.
+
+## Write-time gate
+
+`aslint --pre-tool` (or `python3 tools/aslint/pre_tool.py`) is the
+pre-commit hook moved to the moment of the edit: it reads a PreToolUse
+JSON payload from stdin, lints the prose the agent is about to write
+(Write content, Edit new_string, MultiEdit edits), and exits 2 with
+the findings on stderr when the text scores above the limit — a Claude
+Code hook cancels the write and hands the findings back to the model.
+Clean text exits 0 with no output.
+
+Only prose files are gated (`.md`, `.mdx`, `.rst`, `.txt`, `.adoc`);
+code edits pass untouched. The limit is `--max N` or `ANTI_SLOP_MAX`
+(default 2.0). A malformed payload fails open: the hook never breaks an
+agent flow over a format drift.
+
+Hook entry for `.claude/settings.json`:
+
+```json
+{
+  "hooks": [
+    {
+      "matcher": "Write|Edit|MultiEdit",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python3 <path to repo>/tools/aslint/pre_tool.py"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Tests: `tests/test_pre_tool.py`.

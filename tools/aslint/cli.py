@@ -4,7 +4,8 @@ Dispatches to the lint tool by default; `--rewrite` and `--transmit-check`
 route to the sibling tools so a single binary (aslint /
 anti-slop-check) covers the kit. `--version` answers with every
 rulepack's id, version, calibration date, and target. `--mcp` starts
-the stdio MCP server and exposes the same tools to any MCP client.
+the stdio MCP server; `--pre-tool` runs the write-time hook gate on a
+PreToolUse payload from stdin.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import json
 import sys
 from typing import Any
 
-from . import lint_tool, mcp_server, rewrite_tool, transmit_check
+from . import lint_tool, mcp_server, pre_tool, rewrite_tool, transmit_check
 from .common import LINTERS  # one source of truth for the linter list
 
 
@@ -68,6 +69,8 @@ def main() -> int:
         return transmit_check.main(argv[1:])
     if argv and argv[0] == "--mcp":
         return mcp_server.main(argv[1:])
+    if argv and argv[0] == "--pre-tool":
+        return pre_tool.main(argv[1:])
     return lint_tool.main(argv)
 
 

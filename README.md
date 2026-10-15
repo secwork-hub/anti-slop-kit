@@ -54,24 +54,13 @@ Or run tests:
 
 ## Usage
 
-See the [documentation](docs/) for detailed usage examples and API reference.
-
-### Quick Start
-
-1. Install the package
-2. Import the main module
-3. Use the analysis functions
-4. Review the results
-
-For more examples, check the [examples directory](examples/) and [API documentation](docs/api.md).
-
-### Configuration
-
-Create a configuration file to customize behavior. See [configuration guide](docs/configuration.md) for details.
-
-### Command Line
-
-Use the CLI tool for batch processing and automation. Run `anti-slop --help` for available commands.
+The linters are the interface: `python3 en/ste-lint.py FILE` (likewise
+`ru/`, `es/`, `de/`, `fr/`). Agent-facing wrappers — JSON in, JSON out,
+plus an MCP server, baseline gating and a write-time hook — live in
+`tools/aslint/`; see [tools/README.md](tools/README.md). `.anti-slop.yaml`
+in a project root disables rules that are wrong for a document class.
+Walkthroughs with real before/after pairs: [docs/USAGE.md](docs/USAGE.md)
+and [examples/](examples/).
 
 ## Who this is for
 
@@ -104,7 +93,7 @@ harness/SKILL.md         separate skill: how to design an agent harness
 evals/                   eval harness: 14 tasks, 4 conditions, scorer, runner
 examples/                five before/after pairs with measured scores
 tests/                   unittest suite, standard library only
-tools/                   JSON wrappers for the five linters
+tools/                   wrappers: JSON tools, MCP server, baseline, write-time gate
 scripts/check.sh         the whole gate: tests, then the sample linters
 hooks/pre-commit         git hook that blocks a commit above the limit
 hooks/pre-push           git hook that runs the whole gate before a push
@@ -291,178 +280,41 @@ The linters match patterns. They do not read.
 
 ## Examples
 
-See the [examples directory](examples/) for practical usage examples including:
+The [examples directory](examples/) holds runnable before/after pairs with
+measured scores: `basic-lint`, `custom-rules`, `rewrite-validation`,
+`transmit-check`, and per-language API doc, incident report and release
+note cases (`en-*`, `ru-*`). [USAGE.md](docs/USAGE.md) walks them.
 
-- **Basic Analysis**: Analyze single text files
-- **Batch Processing**: Process multiple files efficiently  
-- **Custom Patterns**: Add your own detection rules
-- **Configuration**: Customize behavior with YAML
-- **CI/CD Integration**: Use with GitHub Actions and pre-commit hooks
-
-### Quick Start
-
-1. Install the package
-2. Create a configuration file (optional)
-3. Run analysis on your files
-4. Review results and adjust threshold
-
-For detailed examples with code, visit the [examples directory](examples/) or check the [documentation](docs/).
-
-### Common Use Cases
-
-- **Code Review**: Check PR descriptions for AI patterns
-- **Documentation**: Ensure technical writing quality
-- **Content Creation**: Review blog posts and articles
-- **CI/CD Pipeline**: Automatically check content quality
-- **Pre-commit Hook**: Catch issues before committing
-
-For more examples, see [USAGE.md](docs/USAGE.md).
-## Performance
-Benchmarks and optimization information for anti-slop-kit.
-
-### Benchmarks
-Performance varies by file size:
-- Small files (<10KB): <0.1s, ~50MB memory
-- Medium files (10-100KB): 0.1-1s, ~100MB memory
-- Large files (100KB-1MB): 1-10s, ~200MB memory
-- Very large files (>1MB): 10s+, ~500MB memory
-
-### Optimization Tips
-1. Exclude large directories (node_modules, .git, dist)
-2. Enable parallel processing for multiple files
-3. Use incremental analysis with git diff
-4. Filter by file types to skip irrelevant files
-5. Process in batches for better memory management
-
-### Resource Usage
-- CPU: 1 core for single file, multiple cores for batch
-- Memory: 50MB base + 10-50MB per file
-- Disk: Read-only analysis, minimal writes
-
-### Performance Tuning
-Configure in .anti-slop.yaml: parallel, workers, chunk_size, cache
-
-### Known Limitations
-- Large files (>10MB) may cause high memory usage
-- Complex regex patterns slow down analysis
-- Network features add latency
-
-For more details, see performance benchmarks in the test suite.
 ## Security
 
-### Security Features
+Report vulnerabilities through a private
+[GitHub Security Advisory](https://github.com/ameobius-ai/anti-slop-kit/security/advisories),
+not a public issue. Details: [SECURITY.md](SECURITY.md).
 
-anti-slop-kit includes several security-focused features:
+The linters read only the files you name, send nothing anywhere, and
+execute nothing they analyze. Runtime dependencies: none.
 
-- **Dependency Scanning**: Automated checks for known vulnerabilities
-- **Code Analysis**: Detection of potentially unsafe patterns
-- **Input Validation**: Sanitization of user-provided content
-- **Secure Defaults**: Conservative security settings out of the box
-
-### Best Practices
-
-Follow these security best practices when using anti-slop-kit:
-
-1. **Keep Dependencies Updated**: Regularly update anti-slop-kit and its dependencies
-2. **Review Configuration**: Audit your `.anti-slop.yaml` for sensitive data
-3. **Use Virtual Environments**: Isolate dependencies to prevent conflicts
-4. **Monitor Logs**: Check analysis logs for suspicious patterns
-5. **Limit Permissions**: Run with minimal required permissions
-6. **Secure Configuration Files**: Don't commit secrets to version control
-
-### Reporting Vulnerabilities
-
-If you discover a security vulnerability, please report it responsibly:
-
-1. **Do NOT open a public issue**
-2. **GitHub Security Advisory**: create a private advisory via the [Security tab](https://github.com/ameobius-ai/anti-slop-kit/security/advisories)
-3. Include detailed description and reproduction steps
-4. Allow reasonable time for response and fix
-
-We will acknowledge receipt within 48 hours and provide a timeline for fixing the issue.
-
-### Security Considerations
-
-- **Data Privacy**: anti-slop-kit processes text locally, no data sent to external servers
-- **File Access**: Only reads files you explicitly specify
-- **Network Access**: Minimal network requests (only for dependency updates if enabled)
-- **Code Execution**: Does not execute analyzed code, only parses and analyzes
-
-### Dependency Security
-
-anti-slop-kit uses Dependabot for automated dependency updates:
-
-- Weekly security scans
-- Automatic PRs for security updates
-- Manual review required before merging
-
-For production use, consider:
-- Pinning dependency versions
-- Running `pip-audit` regularly
-- Using lock files (requirements.txt or Pipfile.lock)
-
-### Security Updates
-
-Security updates are released as soon as possible after vulnerability discovery.
-Subscribe to GitHub releases or watch the repository for security announcements.
-
-For more information, see [SECURITY.md](SECURITY.md).
 ## FAQ
 
-### General Questions
-
-**Q: What does anti-slop-kit do?**
-A: It analyzes text to detect AI-generated patterns and provides a quality score.
+**Q: What does the score mean?**
+A: Violations per 100 words. Lower is cleaner. It is a smoke alarm, not a
+grade — see "What the score means" above.
 
 **Q: What languages are supported?**
-A: English, Russian, Spanish, German and French — each linter lives in its `<lang>/` directory, and every clean sample is pinned in the gate.
+A: English, Russian, Spanish, German and French — each linter lives in its
+`<lang>/` directory, and every clean sample is pinned in the gate.
 
-**Q: Is it free to use?**
-A: Yes, MIT license. Free for personal and commercial use.
-
-**Q: Where can I get help?**
-A: Check [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameobius-ai/anti-slop-kit/issues).
-
-### Usage Questions
-
-**Q: How do I install it?**
-A: `pip install anti-slop-kit` (see [Installation](#installation) section above)
-
-**Q: How do I configure it?**
-A: Create `.anti-slop.yaml` in your project root (see [Configuration](#usage) section)
-
-**Q: Can I use it with pre-commit?**
-A: Yes, see [Examples](#examples) section for pre-commit hook setup
-
-**Q: Does it work in CI/CD?**
-A: Yes, see [Examples](#examples) for GitHub Actions integration
-
-### Technical Questions
-
-**Q: What's the scoring system?**
-A: 0-100 scale: 90-100 Excellent, 70-89 Good, 50-69 Fair, 0-49 Poor
-
-**Q: Can I customize detection patterns?**
-A: Yes, add custom patterns in configuration file (see [Examples](#examples))
-
-**Q: How fast is it?**
-A: See [Performance](#performance) section for benchmarks
+**Q: A rule is wrong for my document class. How do I turn it off?**
+A: `.anti-slop.yaml` in the project root: `rules: {rule_id: off}`.
+For one run: `--off rule_id`. See [tools/README.md](tools/README.md).
 
 **Q: Does it send data anywhere?**
-A: No, all processing is local. No external API calls.
+A: No. The linters are standard-library Python over local files.
 
-### Troubleshooting
+**Q: How fast is it?**
+A: Milliseconds per document — regex over text, no dependencies.
+`scripts/benchmark.py` measures the eval harness.
 
-**Q: Installation fails?**
-A: See [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for common solutions
-
-**Q: Too many false positives?**
-A: Adjust strictness level or add exclusions in configuration
-
-**Q: Running too slow?**
-A: See [Performance](#performance) for optimization tips
-
-For more questions, see [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or open a [GitHub issue](https://github.com/ameobius-ai/anti-slop-kit/issues).
 ## Contributing
 
 See `CONTRIBUTING.md` for the ground rules (standard library only, no shared
@@ -488,45 +340,6 @@ add a banned word or report a false positive.
 
 MIT. See `LICENSE`.
 
-
-## Acknowledgments
-
-### Contributors
-
-Thanks to all contributors who have helped improve anti-slop-kit:
-
-- [@ameobius-ai](https://github.com/ameobius-ai) - Project creator and maintainer
-- Community contributors - Thank you for your PRs, issues, and feedback!
-
-### Dependencies
-
-anti-slop-kit is built on the shoulders of giants:
-
-- [Python](https://www.python.org/) - Programming language
-- [pytest](https://pytest.org/) - Testing framework
-- [PyYAML](https://pyyaml.org/) - YAML parsing
-- [GitHub Actions](https://github.com/features/actions) - CI/CD platform
-- [mypy](http://mypy-lang.org/) - Static type checker
-- [black](https://black.readthedocs.io/) - Code formatter
-- [isort](https://pycqa.github.io/isort/) - Import sorter
-- [flake8](https://flake8.pycqa.org/) - Linting
-
-### Inspiration
-
-This project was inspired by:
-
-- [Write Good](https://github.com/btford/write-good) - Naive linter for English prose
-- [Hemingway Editor](https://hemingwayapp.com/) - Writing clarity tool
-- [Grammarly](https://www.grammarly.com/) - Writing assistant
-- [Proselint](https://github.com/amperser/proselint/) - Linter for prose
-
-### Special Thanks
-
-- The open source community for amazing tools and libraries
-- Everyone who has reported issues and suggested improvements
-- Technical writers and editors who provided feedback on pattern definitions
-
-
 ## Citation
 
 If you use anti-slop-kit in your research, please cite:
@@ -535,7 +348,6 @@ If you use anti-slop-kit in your research, please cite:
 ameobius-ai. (2026). anti-slop-kit: Text Quality Analysis Toolkit.
 https://github.com/ameobius-ai/anti-slop-kit
 ```
-
 
 ## Related Projects
 
@@ -547,27 +359,8 @@ Other tools for improving writing quality:
 - **[Grammarly](https://www.grammarly.com/)** - AI writing assistant
 - **[LanguageTool](https://languagetool.org/)** - Grammar and style checker
 
-
 ## Roadmap
 
-### Shipped (ahead of the Q4 plan)
-
-- Custom rule engine for user-defined patterns (`tools/aslint/custom_rules.py`,
-  `--rules rules.yaml`)
-
-### Current Focus (Q3 2026)
-
-- Improve test coverage to 90%+ (branch coverage tracked via `.coveragerc`)
-- Create web interface for interactive analysis
-
-### Planned Features (Q4 2026)
-
-- IntelliJ IDEA plugin
-- REST API for remote analysis
-- Batch processing optimizations
-
-### Future Vision (2027)
-
-- Real-time analysis mode
-- Integration with popular writing tools
-- Enterprise features (team dashboards, reporting)
+Direction is set by dogfooding the kit on its own repository. Shipped in
+0.4.0: the MCP server, baseline gating, the write-time gate, and the
+per-rule off switch.

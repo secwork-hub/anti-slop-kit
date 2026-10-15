@@ -62,6 +62,9 @@ if [ "$target" != tests ]; then
 	step 'the clean French sample must stay clean'
 	"$python_bin" fr/fr-ste-lint.py --max 2 fr/samples/ste.md
 
+	step 'the README must not regress against its baseline'
+	"$python_bin" tools/aslint/lint_tool.py --lang en --baseline README.md
+
 	step 'baseline scores, for the log'
 	"$python_bin" en/ste-lint.py en/samples/baseline.md
 	"$python_bin" ru/ru-ste-lint.py ru/samples/baseline.md

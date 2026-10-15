@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": {
+      "per100w": 4.33,
+      "lang": "en"
+    }
+  }
+}

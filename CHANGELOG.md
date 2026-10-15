@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-15
+
+### Added
+- MCP stdio server (`aslint --mcp`): the four aslint tools over
+  newline-delimited JSON-RPC 2.0 for any MCP client. Tool failure comes
+  back as an `isError` result, not a protocol error; batches are
+  answered as batches; protocol versions 2024-11-05/2025-03-26/2025-06-18
+  are recognised.
+- Baseline gating for the lint tool: `--baseline-write` records each
+  file's score in `.anti-slop-baseline.json`, `--baseline` gates a file
+  at its recorded score (the verdict turns negative only on
+  regressions), `--baseline-prune` drops entries for deleted files,
+  and untracked files gate at `--max` (default 2.0).
+- Write-time gate (`aslint --pre-tool`): a PreToolUse hook that lints
+  the prose an agent is about to write (Write/Edit/MultiEdit) and exits
+  2 with findings on stderr above the limit (`--max` /
+  `ANTI_SLOP_MAX`, default 2.0). Only prose suffixes are gated;
+  malformed payloads fail open. The kit dogfoods it via
+  `.claude/settings.json`.
+- Per-rule off switch: every linter accepts `--off a,b`, and
+  `.anti-slop.yaml` in the working directory (`rules: {id: off}`)
+  disables noisy built-in rules for the linters, the wrappers, the
+  baseline and the write-time gate at once. Values other than `off`
+  are an error; unknown ids are ignored.
+- `lint_file` resolves relative paths against the caller's working
+  directory instead of the kit root, so wrappers and hooks work from
+  any cwd.
+- Repository history reconciled: the stalled local main (ahead 366,
+  behind 400, two intertwined roots) was rebased onto the GitHub
+  mainline; the GitLab mirror was fast-forwarded to the same tip.
+
 ## [0.3.0] - 2026-09-08
 
 ### Added

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-10-15
+
 ### Fixed
 - Language auto-detection routed any document containing Cyrillic to the
   Russian linter, so an English document quoting Russian terms was scored

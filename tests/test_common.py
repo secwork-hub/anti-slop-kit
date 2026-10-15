@@ -38,9 +38,12 @@ class TestDetectLang(unittest.TestCase):
         self.assertEqual(common.detect_lang(text), "ru")
 
     def test_detect_mixed_prefers_russian(self):
-        """Test that Cyrillic presence routes to Russian."""
-        text = "This is mixed text with русский word."
+        """A Cyrillic-majority mix routes to Russian; a quoted word does not."""
+        text = ("Это смешанный текст, в котором русские слова составляют "
+                "большинство, а proxy и config остаются латиницей.")
         self.assertEqual(common.detect_lang(text), "ru")
+        quoted = "This is mostly English text with one quoted word: русский."
+        self.assertEqual(common.detect_lang(quoted), "en")
 
     def test_detect_empty_text(self):
         """Test detection with empty text."""

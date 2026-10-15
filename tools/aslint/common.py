@@ -30,6 +30,15 @@ LINTERS = {
 }
 
 CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
+LATIN_RE = re.compile(r"[A-Za-z\u00C0-\u024F]")
+
+# ru routes by script share, not by any single Cyrillic block: a document
+# that quotes Russian terms must not send the whole file to the Russian
+# linter. At or above RU_ROUTE_SHARE the document is Russian; between
+# RU_WARN_SHARE and it the pick carries a warning about the embedded
+# Cyrillic; below RU_WARN_SHARE the quote is treated as a term.
+RU_ROUTE_SHARE = 0.5
+RU_WARN_SHARE = 0.05
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 URL_RE = re.compile(r"https?://[^\s)>\"']+")
@@ -88,8 +97,10 @@ WARN_THRESHOLD = 0.6
 def detect_lang_with_confidence(text: str) -> tuple[str, float, str | None]:
     """Pick the linter and say how sure the pick is.
 
-    Returns ``(lang, confidence, warning)``. Any Cyrillic block routes to ru at
-    confidence 1.0. Otherwise en/es/de/fr are scored against their disjoint
+    Returns ``(lang, confidence, warning)``. A Cyrillic-majority document
+    (share of letters at or above RU_ROUTE_SHARE) routes to ru with the
+    share as the confidence. Otherwise en/es/de/fr are scored against their
+    disjoint
     function-word markers and ranked by hit count, English winning ties. A
     non-English language wins only with at least MIN_HITS markers and THRESHOLD
     share of all markers; short or mixed text with no clear winner falls back to
@@ -97,8 +108,20 @@ def detect_lang_with_confidence(text: str) -> tuple[str, float, str | None]:
     route, the fallback carries a warning naming that language and the --lang
     override, so the substitution is never silent.
     """
-    if CYRILLIC_RE.search(text):
-        return "ru", 1.0, None
+    cyr = len(CYRILLIC_RE.findall(text))
+    ru_note = None
+    if cyr:
+        latin = len(LATIN_RE.findall(text))
+        share = cyr / (cyr + latin)
+        if share >= RU_ROUTE_SHARE:
+            return "ru", round(share, 2), None
+        if share >= RU_WARN_SHARE:
+            ru_note = (
+                f"embedded Cyrillic ({share:.0%} of letters) is below the "
+                f"ru routing threshold of {RU_ROUTE_SHARE:.0%}; the "
+                "Latin-script linters score Russian text weakly. Split the "
+                "document or pass --lang ru to override."
+            )
 
     counts = dict.fromkeys(LANG_MARKERS, 0)
     for token in WORD_RE.findall(text.lower()):
@@ -110,16 +133,17 @@ def detect_lang_with_confidence(text: str) -> tuple[str, float, str | None]:
     if total == 0:
         # No function-word evidence (very short or code-like): default to the
         # English linter with nothing to warn about.
-        return "en", 0.0, None
+        return "en", 0.0, ru_note
 
     ranked = sorted(counts, key=lambda code: (-counts[code], 0 if code == "en" else 1))
     top = ranked[0]
     if top != "en" and counts[top] >= MIN_HITS:
         conf = counts[top] / total
         if conf >= THRESHOLD:
-            return top, conf, None
+            return top, conf, ru_note
 
     en_conf = counts["en"] / total
+    warning = None
     best_other = next((code for code in ranked if code != "en"), None)
     if best_other is not None and en_conf < WARN_THRESHOLD:
         warning = (
@@ -127,15 +151,17 @@ def detect_lang_with_confidence(text: str) -> tuple[str, float, str | None]:
             f"{best_other} marker(s), below the routing threshold, so the "
             f"English linter ran instead. Pass --lang {best_other} to override."
         )
-        return "en", en_conf, warning
-    return "en", en_conf, None
+    if ru_note:
+        warning = f"{warning} {ru_note}" if warning else ru_note
+    return "en", en_conf, warning
 
 
 def detect_lang(text: str) -> str:
     """Pick the linter by script and function words; return just the code.
 
-    Thin wrapper over detect_lang_with_confidence. Cyrillic routes to ru;
-    otherwise en/es/de/fr compete on markers and English is the fallback.
+    Thin wrapper over detect_lang_with_confidence. A Cyrillic-majority
+    document routes to ru; otherwise en/es/de/fr compete on markers and
+    English is the fallback.
     """
     return detect_lang_with_confidence(text)[0]
 

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Language auto-detection routed any document containing Cyrillic to the
+  Russian linter, so an English document quoting Russian terms was scored
+  against the wrong rulepack (the kit's own README read 0.67/100w instead
+  of 4.33). `ru` now requires a Cyrillic-majority letter share; embedded
+  Cyrillic between 5% and 50% attaches a `lang_warning` naming `--lang ru`.
+
+### Changed
+- The README dropped its hallucinated sections (invented benchmark numbers,
+  a 0-100 scoring scale that never existed, a dependency list naming PyYAML
+  for a standard-library-only kit) and is now gated against a committed
+  baseline (`.anti-slop-baseline.json`) in `scripts/check.sh`.
+
 ## [0.4.0] - 2026-10-15
 
 ### Added

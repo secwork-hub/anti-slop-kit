@@ -37,8 +37,9 @@ class TestDetectLang(unittest.TestCase):
     def test_cyrillic_text_routes_to_ru(self):
         self.assertEqual(common.detect_lang("Парсер читает файл."), "ru")
 
-    def test_single_cyrillic_word_routes_to_ru(self):
-        self.assertEqual(common.detect_lang("The файл is read."), "ru")
+    def test_single_cyrillic_word_stays_en(self):
+        """A quoted Cyrillic word does not reroute an English text (share rule)."""
+        self.assertEqual(common.detect_lang("The файл is read."), "en")
 
     def test_empty_text_defaults_to_en(self):
         self.assertEqual(common.detect_lang(""), "en")

@@ -1,17 +1,23 @@
-[![CI](https://github.com/ameobius-ai/anti-slop-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/anti-slop-kit/actions/workflows/ci.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue.svg)](https://github.com/ameobius-ai/anti-slop-kit/network/updates)
+![anti-slop-kit — Write clearly. Check the result.](assets/brand/readme-cover.svg)
 
 # anti-slop-kit
 
-Controlled-language writing skills and deterministic linters that remove AI slop
-from technical prose. Five languages: English (ASD-STE100 mechanics), Russian
-(GOST R 58049-2017, clause 8.2.3), Spanish, German and French.
+**A skill tells the model how to write. A linter checks what it wrote.**
 
-A skill tells the model how to write. A linter proves whether the model did it.
-The linter is the part most anti-slop advice leaves out.
+Controlled-language writing skills and deterministic linters for technical prose.
+English follows ASD-STE100 mechanics. Russian follows GOST R 58049-2017,
+clause 8.2.3. Spanish, German and French have their own rule sets.
+
+[Quick start](#quick-start) · [CLI usage](#usage) · [Agent tools and MCP](tools/README.md) · [Before/after examples](examples/)
+
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+Use it for technical documentation, not as a general measure of writing quality.
+See [scope and limits](#who-this-is-for).
+
+**Checks:** run [`bash scripts/check.sh`](#the-gate) before pushing.
+The local gate is the entry point. A badge is not proof that checks ran.
 
 ## Installation
 

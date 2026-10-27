@@ -28,6 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 SKIP_DIRS = {
     ".git",
+    ".cache",
     "__pycache__",
     ".pytest_cache",
     ".venv",

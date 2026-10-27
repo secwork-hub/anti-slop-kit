@@ -36,7 +36,7 @@ Install via pip:
 
 Clone and install in development mode:
 
-    git clone https://github.com/ameobius-ai/anti-slop-kit.git
+    git clone https://gitlab.com/ameobius-ai/anti-slop-kit.git
     cd anti-slop-kit
     pip install -e ".[dev]"
     pip install pre-commit
@@ -112,7 +112,7 @@ demo.sh                  one-command demo: samples, findings, tests
 ## Quick start
 
 ```sh
-git clone https://github.com/ameobius-ai/anti-slop-kit
+git clone https://gitlab.com/ameobius-ai/anti-slop-kit
 cd anti-slop-kit
 
 ./demo.sh
@@ -294,7 +294,7 @@ note cases (`en-*`, `ru-*`). [USAGE.md](docs/USAGE.md) walks them.
 ## Security
 
 Report vulnerabilities through a private
-[GitHub Security Advisory](https://github.com/ameobius-ai/anti-slop-kit/security/advisories),
+[confidential issue](https://gitlab.com/ameobius-ai/anti-slop-kit/-/issues/new?issue[confidential]=true),
 not a public issue. Details: [SECURITY.md](SECURITY.md).
 
 The linters read only the files you name, send nothing anywhere, and
@@ -352,7 +352,7 @@ If you use anti-slop-kit in your research, please cite:
 
 ```
 ameobius-ai. (2026). anti-slop-kit: Text Quality Analysis Toolkit.
-https://github.com/ameobius-ai/anti-slop-kit
+https://gitlab.com/ameobius-ai/anti-slop-kit
 ```
 
 ## Related Projects

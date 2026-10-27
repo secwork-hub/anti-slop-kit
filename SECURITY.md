@@ -16,9 +16,11 @@ please report it responsibly.
 
 ### How to Report
 
-**Please do NOT report security vulnerabilities through public GitHub issues.**
+**Please do NOT report security vulnerabilities through public issues.**
 
-Instead, please report them via a **GitHub Security Advisory**: use the [Security tab](https://github.com/ameobius-ai/anti-slop-kit/security/advisories) to create a private security advisory.
+Instead, please report them via a **confidential issue**: open a new issue in the
+[issue tracker](https://gitlab.com/ameobius-ai/anti-slop-kit/-/issues/new?issue[confidential]=true)
+and tick the Confidential checkbox, so the report stays private.
 
 ### What to Include
 
@@ -67,4 +69,4 @@ When using this project:
 
 For security-related inquiries, please use the reporting method above.
 
-For general questions, please use [GitHub Discussions](https://github.com/ameobius-ai/anti-slop-kit/discussions).
+For general questions, please use the [issue tracker](https://gitlab.com/ameobius-ai/anti-slop-kit/-/issues).

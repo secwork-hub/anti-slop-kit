@@ -1200,7 +1200,7 @@ def format_sarif(name, r, text, only):
             "shortDescription": {
                 "text": "Unnecessary nominalization (e.g., 'utilization' instead of 'use')"
             },
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "passive_voice",
@@ -1208,37 +1208,37 @@ def format_sarif(name, r, text, only):
             "shortDescription": {
                 "text": "Passive voice construction (e.g., 'is handled' instead of 'handles')"
             },
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "long_sentence",
             "name": "Long Sentence",
             "shortDescription": {"text": "Sentence exceeds 20 words"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "banned_word",
             "name": "Banned Word",
             "shortDescription": {"text": "Banned word from ASD-STE100 list"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "marketing_adjective",
             "name": "Marketing Adjective",
             "shortDescription": {"text": "Marketing language that adds no technical value"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "ai_slop",
             "name": "AI Slop",
             "shortDescription": {"text": "Common AI-generated filler phrases"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
         {
             "id": "modal_hedge",
             "name": "Modal Hedge",
             "shortDescription": {"text": "Hedging language that weakens statements"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/en/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/en/SKILL.md",
         },
     ]
 
@@ -1281,7 +1281,7 @@ def format_sarif(name, r, text, only):
                     "driver": {
                         "name": "anti-slop-kit",
                         "version": "1.0.0",
-                        "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
+                        "informationUri": "https://gitlab.com/ameobius-ai/anti-slop-kit",
                         "rules": rules,
                     }
                 },

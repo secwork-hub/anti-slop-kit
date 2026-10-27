@@ -803,7 +803,7 @@ def format_sarif(name, r, text, only):
             "shortDescription": {
                 "text": "Ненужная номинализация (например, 'реализация' вместо 'реализовать')"
             },
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "passive_voice",
@@ -811,37 +811,37 @@ def format_sarif(name, r, text, only):
             "shortDescription": {
                 "text": "Конструкция пассивного залога (например, 'обрабатывается' вместо 'обрабатывает')"
             },
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "long_sentence",
             "name": "Длинное предложение",
             "shortDescription": {"text": "Предложение превышает 20 слов"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "clerical_phrase",
             "name": "Канцеляризм",
             "shortDescription": {"text": "Канцелярская фраза (например, 'в целях' вместо 'чтобы')"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "marketing_language",
             "name": "Маркетинговый язык",
             "shortDescription": {"text": "Маркетинговые слова, не несущие технической ценности"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "ai_slop",
             "name": "AI slop",
             "shortDescription": {"text": "Типичные фразы-наполнители, генерируемые ИИ"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
         {
             "id": "gerund",
             "name": "Деепричастие",
             "shortDescription": {"text": "Избыточное использование деепричастных оборотов"},
-            "helpUri": "https://github.com/ameobius-ai/anti-slop-kit/blob/main/ru/SKILL.md",
+            "helpUri": "https://gitlab.com/ameobius-ai/anti-slop-kit/-/blob/main/ru/SKILL.md",
         },
     ]
 
@@ -879,7 +879,7 @@ def format_sarif(name, r, text, only):
                     "driver": {
                         "name": "anti-slop-kit",
                         "version": "1.0.0",
-                        "informationUri": "https://github.com/ameobius-ai/anti-slop-kit",
+                        "informationUri": "https://gitlab.com/ameobius-ai/anti-slop-kit",
                         "rules": rules,
                     }
                 },

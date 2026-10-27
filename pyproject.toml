@@ -48,10 +48,10 @@ aslint = "tools.aslint.cli:main"
 anti-slop-check = "tools.aslint.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/ameobius-ai/anti-slop-kit"
-Repository = "https://github.com/ameobius-ai/anti-slop-kit"
-Documentation = "https://github.com/ameobius-ai/anti-slop-kit#readme"
-Issues = "https://github.com/ameobius-ai/anti-slop-kit/issues"
+Homepage = "https://gitlab.com/ameobius-ai/anti-slop-kit"
+Repository = "https://gitlab.com/ameobius-ai/anti-slop-kit"
+Documentation = "https://gitlab.com/ameobius-ai/anti-slop-kit#readme"
+Issues = "https://gitlab.com/ameobius-ai/anti-slop-kit/-/issues"
 
 [tool.setuptools.packages.find]
 # evals/, harness/ and hooks/ have no __init__.py — include only real packages

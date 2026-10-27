@@ -8,7 +8,7 @@ Comprehensive guide for integrating anti-slop-kit into your documentation workfl
 
 Add anti-slop-kit as a submodule to your project:
 
-    git submodule add https://github.com/ameobius-ai/anti-slop-kit.git .anti-slop
+    git submodule add https://gitlab.com/ameobius-ai/anti-slop-kit.git .anti-slop
 
 Install the pre-commit hook:
 
@@ -210,5 +210,5 @@ Tested on MacBook Pro M1, Python 3.11:
 
 ## Getting Help
 
-- Issues: https://github.com/ameobius-ai/anti-slop-kit/issues
+- Issues: https://gitlab.com/ameobius-ai/anti-slop-kit/-/issues
 - Contributing: See CONTRIBUTING.md

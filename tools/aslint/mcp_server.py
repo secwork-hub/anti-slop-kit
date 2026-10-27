@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import sys
+from typing import Any
 
 try:  # package import (tests, pip install) or direct script run
     from tools.aslint.lint_tool import lint_file, lint_text_tool
@@ -121,7 +122,7 @@ class _MethodNotFound(Exception):
     pass
 
 
-def _check_lang(value):
+def _check_lang(value: Any) -> str | None:
     if value is None:
         return None
     if value not in LANGS:
@@ -129,14 +130,14 @@ def _check_lang(value):
     return value
 
 
-def _need_str(args, key):
+def _need_str(args: dict[str, Any], key: str) -> str:
     value = args.get(key)
     if not isinstance(value, str):
         raise InvalidParams("argument %r must be a string" % key)
     return value
 
 
-def _need_str_list(args, key):
+def _need_str_list(args: dict[str, Any], key: str) -> list[str]:
     value = args.get(key)
     if value is None:
         return []
@@ -145,7 +146,7 @@ def _need_str_list(args, key):
     return value
 
 
-def _call_tool(name, args):
+def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name not in _TOOLS_BY_NAME:
         raise InvalidParams("unknown tool %r" % name)
     if name == "slop_lint_text":
@@ -164,7 +165,7 @@ def _call_tool(name, args):
                           ordered=_need_str_list(args, "order"))
 
 
-def _initialize(params):
+def _initialize(params: dict[str, Any] | None) -> dict[str, Any]:
     requested = (params or {}).get("protocolVersion")
     chosen = (requested if requested in SUPPORTED_PROTOCOLS
               else SUPPORTED_PROTOCOLS[0])
@@ -175,7 +176,7 @@ def _initialize(params):
     }
 
 
-def _dispatch(method, params):
+def _dispatch(method: Any, params: dict[str, Any] | None) -> dict[str, Any]:
     """Run one method. Returns the result object."""
     if method == "initialize":
         return _initialize(params)
@@ -199,7 +200,7 @@ def _dispatch(method, params):
     raise _MethodNotFound(method)
 
 
-def handle(msg):
+def handle(msg: Any) -> dict[str, Any] | None:
     """Handle one decoded JSON-RPC message. Returns a response dict,
     or None for notifications (messages without an id)."""
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
@@ -226,12 +227,12 @@ def handle(msg):
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
-def _write(obj):
+def _write(obj: Any) -> None:
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
 
-def serve(stream=None, out=None):
+def serve(stream: Any = None, out: Any = None) -> int:
     """The stdio loop. Reads newline-delimited JSON until EOF."""
     stream = stream if stream is not None else sys.stdin
     out = out if out is not None else _write
@@ -256,7 +257,7 @@ def serve(stream=None, out=None):
     return 0
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv:
         print("mcp_server takes no arguments; it serves stdio until EOF",

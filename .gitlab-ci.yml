@@ -22,6 +22,10 @@ workflow:
     - if: '$CI_COMMIT_TAG'
 
 default:
+  # Run on the self-managed runner instead of the shared GitLab.com
+  # runners: without a tag the job was picked up by the instance runners
+  # and died with `ci_quota_exceeded` before it ever started.
+  tags: [station]
   image: python:3.11-slim
   # Let a newer pipeline cancel this one if it is still running (mirrors the
   # GitHub `concurrency: cancel-in-progress` setting; saves minutes).

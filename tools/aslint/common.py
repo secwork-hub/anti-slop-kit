@@ -216,7 +216,7 @@ def _lint_inprocess(
     the CLI they replace.
     """
     module = _linter_module(lang)
-    previous_off = getattr(module, "_OFF", set())
+    previous_off: set[str] = getattr(module, "_OFF", set())
     module._OFF = set(off or ())
     try:
         if hasattr(module, "lint"):

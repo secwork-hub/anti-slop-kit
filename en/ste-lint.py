@@ -51,15 +51,15 @@ def _load_doc_checks():
     own imports are never poisoned back. A pre-seeded
     sys.modules["anti_slop_doc_checks"] is honored as the shared copy.
     """
+    shared = sys.modules.get("anti_slop_doc_checks")
+    if shared is not None:
+        return shared
     try:
         from tools.aslint import doc_checks
     except ImportError:
         doc_checks = None
     if doc_checks is not None and hasattr(doc_checks, "MarkdownStructureAnalyzer"):
         return doc_checks
-    shared = sys.modules.get("anti_slop_doc_checks")
-    if shared is not None:
-        return shared
     here = os.path.dirname(os.path.abspath(__file__))
     for candidate in (
         os.path.join(here, "doc_checks.py"),

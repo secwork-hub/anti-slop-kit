@@ -4,3 +4,9 @@
 *.sh text eol=lf
 hooks/* text eol=lf
 scripts/*.sh text eol=lf
+
+# Everything else that git treats as text stays LF on checkout too: the kit's own
+# integrity gate (tests/test_repo_integrity.py) fails on a CR anywhere, and with
+# core.autocrlf=true a fresh Windows checkout used to turn 300+ files into CRLF and
+# paint that gate red no matter what the code did.
+* text=auto eol=lf

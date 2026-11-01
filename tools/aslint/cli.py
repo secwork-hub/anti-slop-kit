@@ -1,7 +1,7 @@
 """aslint CLI entry point for pyproject console scripts.
 
-Dispatches to the lint tool by default; `--rewrite` and `--transmit-check`
-route to the sibling tools so a single binary (aslint /
+Dispatches to the lint tool by default; `--rewrite`, `--transmit-check` and
+`--sanitize` route to the sibling tools so a single binary (aslint /
 anti-slop-check) covers the kit. `--version` answers with every
 rulepack's id, version, calibration date, and target. `--mcp` starts
 the stdio MCP server; `--pre-tool` runs the write-time hook gate on a
@@ -15,7 +15,7 @@ import json
 import sys
 from typing import Any
 
-from . import lint_tool, mcp_server, pre_tool, rewrite_tool, transmit_check
+from . import lint_tool, mcp_server, pre_tool, rewrite_tool, sanitize_tool, transmit_check
 from .common import LINTERS  # one source of truth for the linter list
 
 
@@ -71,6 +71,8 @@ def main() -> int:
         return mcp_server.main(argv[1:])
     if argv and argv[0] == "--pre-tool":
         return pre_tool.main(argv[1:])
+    if argv and argv[0] == "--sanitize":
+        return sanitize_tool.main(argv[1:])
     return lint_tool.main(argv)
 
 

@@ -7,9 +7,14 @@ import sys
 from typing import Any
 
 try:
-    from tools.aslint.common import emit, lint_text, lost_tokens
+    from tools.aslint.common import emit, gained_tokens, lint_text, lost_tokens
 except ImportError:
-    from common import emit, lint_text, lost_tokens  # type: ignore[no-redef]
+    from common import (  # type: ignore[no-redef]
+        emit,
+        gained_tokens,
+        lint_text,
+        lost_tokens,
+    )
 
 
 def validate_rewrite(original: str, rewrite: str, lang: str | None = None) -> dict[str, Any]:
@@ -17,6 +22,7 @@ def validate_rewrite(original: str, rewrite: str, lang: str | None = None) -> di
     orig_lang, orig = lint_text(original, lang)
     _, rew = lint_text(rewrite, orig_lang)
     lost = lost_tokens(original, rewrite)
+    gained = gained_tokens(original, rewrite)
     reasons: list[str] = []
     delta = round(rew["total_per100w"] - orig["total_per100w"], 2)
     if delta > 0:
@@ -24,6 +30,8 @@ def validate_rewrite(original: str, rewrite: str, lang: str | None = None) -> di
     for group in ("numbers", "identifiers", "urls"):
         if lost[group]:
             reasons.append("lost %s: %s" % (group, ", ".join(lost[group])))
+        if gained[group]:
+            reasons.append("invented %s: %s" % (group, ", ".join(gained[group])))
     verdict = "reject" if reasons else "accept"
     return {
         "ok": True,
@@ -37,6 +45,7 @@ def validate_rewrite(original: str, rewrite: str, lang: str | None = None) -> di
             "delta_per100w": delta,
         },
         "fidelity": lost,
+        "invention": gained,
     }
 
 

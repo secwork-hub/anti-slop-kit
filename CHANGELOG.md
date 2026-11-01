@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Invention veto in `validate_rewrite`. `gained_tokens` reports the numbers,
+  underscore identifiers and URLs a rewrite introduced that the source never
+  carried, and the verdict rejects on them. Until now the check ran in one
+  direction only, so a rewrite that invented a figure still passed as long as
+  its score fell. A re-formatted number is compared through its
+  canonical forms, so one edit is not billed as both a loss and a fabrication.
+- Severity tiers on every English and Russian finding: `note`, `minor`,
+  `major`. `major` is reserved for the machine-signature filler (`ai_slop`) and
+  the unsourced claim (`marketing_adjective`, `marketing`), which are
+  information loss rather than taste.
+- `--max-severity TIER`, a second gate that fails on any finding strictly above
+  the tolerated tier whatever the rate says. `--max` measures volume over a
+  text and cannot see one disqualifying finding in a long document. The two
+  gates are independent and a CI job that wants both asks for both.
+- Per-line suppression: `<!-- anti-slop: ignore RULE[, ...] -->` overrules the
+  named rules on its own line, `all` overrules everything on it. The comment is
+  removed before the scan, so it cannot create findings of its own. Region
+  markers stay the tool for a quoted or generated block.
+- `tools/aslint/sanitize_tool.py`, reachable as `aslint --sanitize`: repairs
+  invisible and exotic characters in a draft instead of only failing a build
+  over them. Joiners next to emoji, Indic, Arabic, Hebrew, Thai, CJK and Hangul
+  are kept. A joiner between two Cyrillic words is stripped. Typography
+  flattening is opt-in under `--normalize-typography`, because the Russian
+  rulepack requires guillemets and treats the em dash as correct punctuation.
+- `NOTICE`, naming the MIT project the sanitizer tables are ported from and
+  what changed in the port.
+- `.anti-slop-exempt`, the exemption list the hook reads: one entry per line as
+  `GLOB<TAB>REASON`, and an exempt file is not linted at all. Two cases qualify
+  - an exhibit whose slop is the point, and a catalogue that has to name banned
+  wording to teach a rule. Every entry carries its reason in the file itself,
+  and `tests/test_exempt_list.py` fails on an entry with no reason, on a glob
+  that matches nothing, and on an entry whose files no longer trip the gate.
+
+### Changed
+
+- `validate_rewrite` results carry an `invention` key beside `fidelity`. The
+  `fidelity` key keeps its name and shape.
+- Linter findings carry a `severity` key. The wrapper in `tools/aslint/common.py`
+  emits it only for languages that define a tier map, so a wrapper stays
+  byte-identical to the linter it replaces.
+- The English and Russian rulepacks report `calibrated: 2026-09-21`.
+- `tools/hermes_registry.json` registers `sanitize` and describes the invention
+  veto under `validate_rewrite`.
+- `sanitize --fix` writes only the files it repaired. A sweep over a repository
+  no longer rewrites the ones that were already clean, and `fixed` reports that
+  a write happened instead of reporting that `--fix` was passed. An explicit
+  `-o OUT` still always writes: that file is what the caller asked for.
+- `tools/README.md` lists the sanitizer, `AGENTS.md` documents both gates, and
+  `CONTRIBUTING.md` states the severity tier a new category needs.
+- `hooks/pre-commit` runs the severity veto by default, tolerating `minor`. It
+  was opt-in because the catalogues of banned words carry major findings by
+  design; those paths now live in `.anti-slop-exempt`, which is the same fact
+  recorded where the hook reads it. Setting `ANTI_SLOP_MAX_SEVERITY=` to an
+  empty value still switches the veto off and leaves the rate gate running.
+- The hardcoded skip patterns in the hook moved into `.anti-slop-exempt`, so one
+  file is the single place a path is let through and every entry there says why.
+- The hook falls back to the rate gate when a linter carries no severity map,
+  instead of blocking the commit on a flag that linter does not know.
+- Two `marketing_adjective` findings in the prose this branch added are fixed
+  rather than exempted: the usage guide subtitle and one 0.1.0 entry both
+  asserted a completeness nobody measured.
+- `en/SKILL.md` and `ru/SKILL.md` tell a model not to exempt its own file, which
+  is the cheap way to defeat a gate. `.pre-commit-config.example.yaml` now runs
+  both gates so the example matches the hook, and says that the framework path
+  calls the linters directly and never reads `.anti-slop-exempt`, so a path is
+  exempted there with `exclude:` instead.
+- `AGENTS.md` lists `.anti-slop-exempt` in the layout, next to the hooks it
+  belongs to.
+
 ## [0.4.1] - 2026-10-15
 
 ### Fixed
@@ -126,7 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Initial project structure
-- Comprehensive CI/CD pipeline
+- Full CI/CD pipeline
 - Pre-commit hooks for code quality
 - Docker support for containerization
 - Automated release workflow with PyPI publishing

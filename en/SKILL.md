@@ -66,6 +66,51 @@ Write only the requested text. No preamble, no summary, no closing remark.
 
 The linter `ste-lint.py` checks these rules. They fix the FORM of slop. They do not make an empty paragraph true.
 
+## Prove it
+
+A rule in a prompt is a request. A linter is a check. Run both gates before you
+return text:
+
+```sh
+python3 en/ste-lint.py --max 5 --max-severity minor draft.md
+```
+
+`--max` is the rate over the whole text. `--max-severity minor` is the veto. It
+fails on `ai_slop` and on a marketing adjective, however clean the rest of the
+text is. A rate cannot see one unsourced claim in a long document.
+
+Text pasted out of a chat window carries invisible characters. Clean it first:
+
+```sh
+python3 tools/aslint/sanitize_tool.py --fix draft.md
+```
+
+When you rewrite a text, prove that you invented nothing:
+
+```sh
+python3 tools/aslint/rewrite_tool.py original.md rewrite.md
+```
+
+It rejects a rewrite that dropped a number, an identifier or a URL. It also
+rejects a rewrite that introduced one. A specific you cannot trace to the source
+is invented. Write `[number needed]` in its place and say so in your summary.
+
+When a finding is right but the rule does not fit the line, overrule that line
+and give the reason:
+
+```markdown
+The file is read on startup. <!-- anti-slop: ignore passive_voice -->
+```
+
+If you overrule a finding and give no reason, you switched the rule off in
+silence.
+
+Do not add your file to `.anti-slop-exempt`. That list is for the files that
+have to carry slop in order to work: a catalogue of the banned words, a "before"
+sample in a gallery, a baseline the linters are calibrated against. Text you
+wrote is none of those, and an entry there switches both gates off for the whole
+file instead of one line.
+
 ## Notes
 
 - ASD-STE100 is a real international standard, Issue 9, dated 15 January 2025. It is owned by ASD and maintained by STEMG. The full specification includes a dictionary of approved words. Request the free copy from asd-ste100.org. The specification text is copyrighted and is not reproduced in this skill.

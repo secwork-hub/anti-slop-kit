@@ -5,30 +5,73 @@
 #   ln -s ../../hooks/pre-commit .git/hooks/pre-commit
 #   chmod +x hooks/pre-commit
 #
-# Change the limit:
+# Two gates run over every staged markdown file, and they answer different
+# questions:
+#   --max           the rate: violations per 100 words over the whole file
+#   --max-severity  the veto: any single finding above the tolerated tier
+# A long document dilutes a rate, so a file can sit under --max and still carry
+# one disqualifying line.
+#
+# Change the rate limit:
 #   ANTI_SLOP_MAX=3 git commit
+#
+# Change the veto. An empty value switches it off and leaves the rate gate on:
+#   ANTI_SLOP_MAX_SEVERITY=note git commit
+#   ANTI_SLOP_MAX_SEVERITY= git commit
 #
 # Skip the hook once:
 #   git commit --no-verify
 #
-# The hook picks the linter by path: files under ru/, es/, de/ or fr/ — and
-# files named *.ru.md, *.es.md, *.de.md, *.fr.md — go to that language's
-# linter, everything else goes to the English one. Change the case block
-# below if your repository uses a different layout.
+# Exemptions live in .anti-slop-exempt at the repository root: one entry per
+# line, GLOB<TAB>REASON. An exempt file is not linted at all, so the list is for
+# exhibits and catalogues only - a "before" sample, a calibration baseline, a
+# file that has to name banned wording to teach a rule. Set ANTI_SLOP_EXEMPT_FILE
+# to read a different list. Your own prose does not belong there: fix the word,
+# or overrule the one line where it stands with '<!-- anti-slop: ignore RULE -->'.
+#
+# The hook picks the linter by path: files under ru/, es/, de/ or fr/ - and files
+# named *.ru.md, *.es.md, *.de.md, *.fr.md - go to that language's linter,
+# everything else goes to the English one. Change the case block below if your
+# repository uses a different layout. A linter with no severity map exits 2 on the
+# veto flag instead of ignoring it, and the hook falls back to the rate gate for
+# that file rather than blocking the commit on a capability its language does not
+# have.
 
 MAX="${ANTI_SLOP_MAX:-5}"
+MAX_SEVERITY="${ANTI_SLOP_MAX_SEVERITY-minor}"
 ROOT=$(git rev-parse --show-toplevel)
+EXEMPT_FILE="${ANTI_SLOP_EXEMPT_FILE:-$ROOT/.anti-slop-exempt}"
 STAGED=$(git diff --cached --name-only --diff-filter=ACM -- '*.md')
+TAB=$(printf '\t')
 
 if [ -z "$STAGED" ]; then
   exit 0
 fi
 
+# The recorded reason $1 is exempt, or nothing when the path is not listed.
+# An entry with no reason field prints nothing, so a malformed line fails closed:
+# the file gets linted rather than quietly let through. The `|| [ -n "$_glob" ]`
+# half matters: read returns non-zero on a last line with no trailing newline,
+# and without it the final entry in the list would be skipped in silence.
+exempt_reason() {
+  [ -f "$EXEMPT_FILE" ] || return 0
+  while IFS="$TAB" read -r _glob _reason || [ -n "$_glob" ]; do
+    case "$_glob" in
+      '' | '#'*) continue ;;
+    esac
+    case "$1" in
+      $_glob) printf '%s' "$_reason"; return 0 ;;
+    esac
+  done <"$EXEMPT_FILE"
+}
+
 status=0
 for f in $STAGED; do
-  # Some files are slop by design: the before texts in the examples/ gallery
-  # and the baseline samples the linters are calibrated against. Linting them
-  # would block every commit that touches them.
+  reason=$(exempt_reason "$f")
+  if [ -n "$reason" ]; then
+    echo "anti-slop: not linting $f (exempt: $reason)"
+    continue
+  fi
   case "$f" in
     examples/*/before*.md|*/samples/baseline.md)
       echo "anti-slop: skipping $f (slop by design)"
@@ -41,18 +84,36 @@ for f in $STAGED; do
     de/*|*.de.md) linter="$ROOT/de/de-ste-lint.py" ;;
     fr/*|*.fr.md) linter="$ROOT/fr/fr-ste-lint.py" ;;
     *)            linter="$ROOT/en/ste-lint.py" ;;
+    ru/* | *.ru.md) linter="$ROOT/ru/ru-ste-lint.py" ;;
+    *) linter="$ROOT/en/ste-lint.py" ;;
   esac
   if [ ! -f "$linter" ]; then
     echo "anti-slop: linter not found at $linter"
     exit 2
   fi
-  python3 "$linter" --max "$MAX" "$ROOT/$f" || status=1
+  severity_args=""
+  if [ -n "$MAX_SEVERITY" ]; then
+    severity_args="--max-severity $MAX_SEVERITY"
+  fi
+  # shellcheck disable=SC2086  # severity_args is empty or exactly one flag pair
+  python3 "$linter" --max "$MAX" $severity_args "$ROOT/$f"
+  rc=$?
+  if [ "$rc" -eq 2 ] && [ -n "$severity_args" ]; then
+    echo "anti-slop: $f has no severity tiers in this linter, rate gate only"
+    python3 "$linter" --max "$MAX" "$ROOT/$f"
+    rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    status=1
+  fi
 done
 
 if [ "$status" -ne 0 ]; then
   echo ""
-  echo "anti-slop: commit blocked. Edit the text, raise ANTI_SLOP_MAX,"
-  echo "or commit with --no-verify if the score is wrong here."
+  echo "anti-slop: commit blocked. Edit the text, raise ANTI_SLOP_MAX, lower"
+  echo "ANTI_SLOP_MAX_SEVERITY (an empty value switches the veto off), overrule"
+  echo "the line with '<!-- anti-slop: ignore RULE -->', or commit with"
+  echo "--no-verify if the score is wrong here."
 fi
 
 exit $status

@@ -168,10 +168,13 @@ class TestTransmitCheck(unittest.TestCase):
 
 
 class TestRegistry(unittest.TestCase):
-    def test_registry_lists_the_four_tools(self):
+    def test_registry_lists_every_tool(self):
         reg = json.loads((ROOT / "tools" / "hermes_registry.json").read_text())
         names = {t["name"] for t in reg["tools"]}
-        self.assertEqual(names, {"lint_file", "lint_text", "validate_rewrite", "transmit_check"})
+        self.assertEqual(
+            names,
+            {"lint_file", "lint_text", "validate_rewrite", "transmit_check", "sanitize"},
+        )
         self.assertTrue(reg["contract"]["properties"]["deterministic"])
         self.assertFalse(reg["contract"]["properties"]["generates_rewrites"])
 

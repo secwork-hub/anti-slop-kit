@@ -1,0 +1,43 @@
+# Paths this repository exempts from the anti-slop pre-commit gate.
+#
+# Read by hooks/pre-commit. Two TAB-separated fields, one entry per line:
+#
+#   GLOB	REASON
+#
+# Blank lines and lines whose first character is # are ignored. GLOB is a shell
+# pattern matched against the path from the repository root, so both
+# examples/*/before*.md and */samples/baseline.md work. Set
+# ANTI_SLOP_EXEMPT_FILE to read a different list.
+#
+# An exempt file is not linted at all. That is a whole gate switched off for a
+# path, so it is reserved for the two cases where linting measures nothing:
+#
+#   exhibit    The text is the point. A "before" sample that reads well stops
+#              being a comparison, and a baseline that gets cleaned falsifies
+#              every number calibrated against it.
+#   catalogue  The file has to name banned wording to teach a rule. A list of
+#              words that may not contain those words is not a list.
+#
+# Nothing else qualifies, and there is deliberately no second kind that keeps
+# the rate gate and drops only the severity veto. One quoted phrase in an
+# otherwise clean file is overruled where it stands, in the diff:
+#
+#   <!-- anti-slop: ignore marketing_adjective -->
+#
+# A whole-file exemption would switch the veto off for everything that file
+# grows later. Measured across this repository, no file fails the veto while
+# passing the rate except a catalogue, so the second kind would have had exactly
+# one user and that one is better served by per-line suppression.
+#
+# The reason is a field rather than a comment because an exemption is a gate
+# switched off and the next reader deserves to know why without opening a blame.
+# tests/test_exempt_list.py fails on an entry with no reason, on a glob that
+# matches nothing, and on an entry whose files no longer trip the gate: an
+# exemption that stops being load-bearing is an exemption to delete.
+
+examples/*/before*.md	The "before" half of a gallery pair is the exhibit; cleaning it deletes the comparison the pair exists to make.
+*/samples/baseline.md	Calibration fixture: the linters are tuned against this text, so cleaning it falsifies the baseline scores in RESULTS.md.
+en/SKILL.md	Catalogue of the banned English wording. Naming a word is how the rule is taught, so the file must contain what it bans.
+ru/SKILL.md	Catalogue of the banned Russian wording. Naming a word is how the rule is taught, so the file must contain what it bans.
+de/SKILL.md	Catalogue of the banned German wording. The hook routes it to the English linter, which charges the German loanwords robust and State-of-the-Art as majors; its own linter reads the same file as a word list, not as prose.
+docs/llm-slop-signatures.md	Catalogue of model signature phrases, quoted verbatim so a reader learns to recognise them in the wild.

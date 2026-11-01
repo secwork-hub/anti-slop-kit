@@ -119,7 +119,11 @@ class TestCustomRulesWorkflow(WithTmpDir):
         finally:
             os.chdir(cwd)
 
-        self.assertIn(".anti-slop/rules.yaml", found)
+        # Compare as paths, not as one spelling: the finder reports native separators,
+        # so this POSIX literal was red on Windows for a correct answer (measured
+        # 2026-11-02). PurePath equality treats both spellings as the same path.
+        self.assertIn(pathlib.PurePath(".anti-slop") / "rules.yaml",
+                      [pathlib.PurePath(p) for p in found])
 
         rules = custom_rules.load_custom_rules([str(rules_dir / "rules.yaml")])
         self.assertEqual([r["id"] for r in rules], ["no-foo"])

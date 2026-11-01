@@ -9,6 +9,7 @@ exit codes. Ported to unittest so scripts/check.sh collects it (#242).
 import contextlib
 import importlib.util
 import io
+import json
 import pathlib
 import tempfile
 import unittest
@@ -134,11 +135,15 @@ class TestFrenchCLI(WithTmpDir):
         self.assertEqual(result.code, 2)
 
     def test_json_output_contains_file_key(self):
+        # Decode the payload instead of grepping the raw text: Windows paths reach the
+        # output with escaped backslashes, so a substring check on the raw JSON was red
+        # for a correct answer (measured 2026-11-02).
         path = self.write("j.md", CLEAN_FR)
         result, out = captured(fr_ste_lint.main, ["--json", str(path)])
         self.assertIsInstance(result, SystemExit)
-        self.assertIn(str(path), out)
-        self.assertIn('"words"', out)
+        payload = json.loads(out)
+        self.assertIn(str(path), payload)
+        self.assertIn("words", payload[str(path)])
 
     def test_explain_lists_findings(self):
         path = self.write("e.md", SLOP_FR)
@@ -170,8 +175,8 @@ class TestFrenchCLI(WithTmpDir):
         second = self.write("two.md", SLOP_FR)
         result, out = captured(fr_ste_lint.main, ["--json", str(first), str(second)])
         self.assertIsInstance(result, SystemExit)
-        self.assertIn(str(first), out)
-        self.assertIn(str(second), out)
+        payload = json.loads(out)
+        self.assertEqual(sorted(payload), sorted([str(first), str(second)]))
 
 
 if __name__ == "__main__":

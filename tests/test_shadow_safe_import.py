@@ -137,8 +137,13 @@ class SubprocessShadowTests(unittest.TestCase):
             (root / "ste_lint.py").write_bytes(LINTERS["en"].read_bytes())
             (root / "ru_ste_lint.py").write_bytes(LINTERS["ru"].read_bytes())
             (root / "tools" / "aslint" / "doc_checks.py").write_bytes(ENGINE.read_bytes())
-            (root / "upstream" / "en" / "ste-lint.py").symlink_to("../../ste_lint.py")
-            (root / "upstream" / "ru" / "ru-ste-lint.py").symlink_to("../../ru_ste_lint.py")
+            # Absolute targets on purpose. A RELATIVE target produces a link Windows cannot
+            # follow: symlink_to("../../ste_lint.py") reports is_symlink()=True but
+            # exists()=False, and the interpreter then dies with "Errno 22 Invalid
+            # argument" before the linter starts (measured 2026-11-02, Python 3.14). The
+            # test would be judging the fixture, not the product.
+            (root / "upstream" / "en" / "ste-lint.py").symlink_to(root / "ste_lint.py")
+            (root / "upstream" / "ru" / "ru-ste-lint.py").symlink_to(root / "ru_ste_lint.py")
             foreign = pathlib.Path(tmp) / "mono"
             (foreign / "tools").mkdir(parents=True)
             for script in (

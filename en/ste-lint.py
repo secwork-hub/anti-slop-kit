@@ -66,11 +66,17 @@ def _load_doc_checks():
         doc_checks = None
     if doc_checks is not None and hasattr(doc_checks, "MarkdownStructureAnalyzer"):
         return doc_checks
-    here = os.path.dirname(os.path.abspath(__file__))
-    for candidate in (
-        os.path.join(here, "doc_checks.py"),
-        os.path.join(os.path.dirname(here), "tools", "aslint", "doc_checks.py"),
-    ):
+    # realpath, not abspath: a vendored or upstream copy can reach the linter through a
+    # symlink, and abspath keeps the link path, so the engine beside the REAL file was
+    # never found and the linter refused to start (measured 2026-11-02).
+    here = os.path.dirname(os.path.realpath(__file__))
+    candidates = [os.path.join(here, "doc_checks.py")]
+    # Repo layout: the engine sits one level up (en/ -> ../tools/aslint). A vendored
+    # tree that reaches the linter through a symlink resolves `here` to the root, where
+    # the engine is directly under tools/aslint. Both spellings, cheapest first.
+    for base in (here, os.path.dirname(here)):
+        candidates.append(os.path.join(base, "tools", "aslint", "doc_checks.py"))
+    for candidate in candidates:
         if not os.path.isfile(candidate):
             continue
         spec = importlib.util.spec_from_file_location("anti_slop_doc_checks", candidate)

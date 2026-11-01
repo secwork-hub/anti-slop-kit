@@ -33,6 +33,9 @@ SKIP_DIRS = {
     # and it is 65 MB of it: judging it painted three checks red for files no
     # commit ever carries.
     ".tmp",
+    # Local maintainer config, ignored by .gitignore and never published. Same class
+    # as .tmp: no commit carries it, so its bytes are not the repository's business.
+    ".autonomous",
     "__pycache__",
     ".pytest_cache",
     ".venv",
@@ -93,14 +96,26 @@ class RepositoryBytes(unittest.TestCase):
         self.assertIn("ru-ste-lint.py", names)
         self.assertGreater(len(self.files), 10)
 
-    def test_scratch_under_tmp_is_skipped(self):
-        """Scratch is not judged, and the skip is proven, not assumed."""
-        offenders = [
-            p.relative_to(ROOT)
-            for p in self.files
-            if ".tmp" in p.relative_to(ROOT).parts
-        ]
-        self.assertEqual(offenders, [])
+    def test_git_ignored_local_state_is_skipped(self):
+        """Local state is not judged, and the skip is proven, not assumed.
+
+        `.tmp` and `.autonomous` are in `.gitignore`: no commit carries them, so
+        judging their bytes painted this file red for files the repository never
+        sees. Proven by planting unreadable bytes in both and re-walking.
+        """
+        probes = []
+        try:
+            for name in (".tmp", ".autonomous"):
+                probe = ROOT / name / "integrity-probe.bin"
+                probe.parent.mkdir(parents=True, exist_ok=True)
+                probe.write_bytes(b"\xff\xfe not utf-8 and no final newline")
+                probes.append(probe)
+            judged = [p.relative_to(ROOT) for p in text_files()]
+            offenders = [p for p in judged if p.parts[0] in (".tmp", ".autonomous")]
+            self.assertEqual(offenders, [])
+        finally:
+            for probe in probes:
+                probe.unlink(missing_ok=True)
 
     def test_every_file_is_valid_utf8(self):
         for path in self.files:

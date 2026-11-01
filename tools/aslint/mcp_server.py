@@ -19,8 +19,17 @@ Stdlib only, like the rest of the kit.
 from __future__ import annotations
 
 import json
+import pathlib
 import sys
 from typing import Any
+
+# The kit's own modules must win over any OTHER copy of the kit on sys.path. A stale
+# `anti-slop-kit` in site-packages resolved `tools.aslint` to itself, so KIT_ROOT pointed at
+# site-packages and every linter call died on a missing `site-packages/en/ste-lint.py`
+# (measured 2026-11-02: tests/test_mcp_server.py was red for that reason, not for its own).
+_KIT_ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(_KIT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_KIT_ROOT))
 
 try:  # package import (tests, pip install) or direct script run
     from tools.aslint.lint_tool import lint_file, lint_text_tool

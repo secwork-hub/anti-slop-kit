@@ -94,7 +94,7 @@ Expected scores (from `RESULTS.md`):
 | --- | --- | --- |
 | `en/samples/baseline.md` | 29.94 | 49 words |
 | `en/samples/ste.md` | 0.83 | 14 words |
-| `ru/samples/baseline.md` | 33.33 | 27 words |
+| `ru/samples/baseline.md` | 34.19 | 27 words |
 | `ru/samples/utr.md` | 0.00 | 11 words |
 
 If your numbers differ and you did not intend to change scoring, something

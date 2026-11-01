@@ -241,6 +241,28 @@ class RussianRules(unittest.TestCase):
         r = ru.lint("Это инновационный и мощный инструмент.")
         self.assertGreaterEqual(r["violations"]["marketing"], 2)
 
+    def test_marketing_adjective_in_every_gender_and_number(self):
+        """бесшовный стоял в трёх формах из восьми и пропускал остальные.
+
+        Список сверяется по целому слову, поэтому «бесшовное решение» и
+        «бесшовные интеграции» проходили чистыми, пока в MARKETING были
+        только мужской, женский род и наречие.
+        """
+        for text in (
+            "Это бесшовное решение.",
+            "Это бесшовные интеграции.",
+            "Нет бесшовного перехода.",
+            "Нет бесшовной интеграции.",
+            "Видим бесшовную работу.",
+            "Подошли к бесшовному переходу.",
+            "Расскажем о бесшовном сервисе.",
+            "Стыки бесшовны.",
+            "Нет бесшовных стыков.",
+            "Нет бесшовным стыкам.",
+            "Нет бесшовными стыками.",
+        ):
+            self.assertGreaterEqual(ru.lint(text)["violations"]["marketing"], 1, text)
+
     def test_ai_slop(self):
         r = ru.lint("В современном мире кэш важен.")
         self.assertGreaterEqual(r["violations"]["ai_slop"], 1)
@@ -695,6 +717,33 @@ class ExitCodes(unittest.TestCase):
         parsed = json.loads(out)
         self.assertEqual(len(parsed), 1)
         self.assertIn("total_per100w", list(parsed.values())[0])
+
+
+class HookRouting(unittest.TestCase):
+    """hooks/pre-commit must send every shipped language to its own linter.
+
+    The hook used to know only ru and en: a German or Spanish markdown file
+    went to the English linter, which charges English rules against German
+    prose and reports noise. Every shipped linter has to appear in the case
+    table, both for a language directory and for a language suffix.
+    """
+
+    def setUp(self):
+        self.hook = (ROOT / "hooks" / "pre-commit").read_text(encoding="utf-8")
+
+    def test_each_language_has_its_own_linter_in_the_table(self):
+        for lang, rel in (
+            ("ru", "ru/ru-ste-lint.py"),
+            ("es", "es/es-ste-lint.py"),
+            ("de", "de/de-ste-lint.py"),
+            ("fr", "fr/fr-ste-lint.py"),
+            ("en", "en/ste-lint.py"),
+        ):
+            self.assertIn(rel, self.hook, "hooks/pre-commit ignores %s" % lang)
+
+    def test_each_language_suffix_is_routed(self):
+        for lang in ("ru", "es", "de", "fr"):
+            self.assertIn("*.%s.md" % lang, self.hook, lang)
 
 
 if __name__ == "__main__":

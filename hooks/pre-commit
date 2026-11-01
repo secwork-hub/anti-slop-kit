@@ -11,9 +11,10 @@
 # Skip the hook once:
 #   git commit --no-verify
 #
-# The hook picks the linter by path: files under ru/ and files named *.ru.md
-# go to the Russian linter, everything else goes to the English one. Change
-# the case block below if your repository uses a different layout.
+# The hook picks the linter by path: files under ru/, es/, de/ or fr/ — and
+# files named *.ru.md, *.es.md, *.de.md, *.fr.md — go to that language's
+# linter, everything else goes to the English one. Change the case block
+# below if your repository uses a different layout.
 
 MAX="${ANTI_SLOP_MAX:-5}"
 ROOT=$(git rev-parse --show-toplevel)
@@ -36,6 +37,9 @@ for f in $STAGED; do
   esac
   case "$f" in
     ru/*|*.ru.md) linter="$ROOT/ru/ru-ste-lint.py" ;;
+    es/*|*.es.md) linter="$ROOT/es/es-ste-lint.py" ;;
+    de/*|*.de.md) linter="$ROOT/de/de-ste-lint.py" ;;
+    fr/*|*.fr.md) linter="$ROOT/fr/fr-ste-lint.py" ;;
     *)            linter="$ROOT/en/ste-lint.py" ;;
   esac
   if [ ! -f "$linter" ]; then

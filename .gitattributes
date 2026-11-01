@@ -1,0 +1,6 @@
+# Shell files must keep LF on every checkout: a CRLF shebang script dies in
+# /bin/sh with "word unexpected (expecting do)" and a pre-commit hook that
+# cannot run blocks nothing while looking installed.
+*.sh text eol=lf
+hooks/* text eol=lf
+scripts/*.sh text eol=lf

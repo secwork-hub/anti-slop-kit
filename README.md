@@ -164,7 +164,7 @@ The score is violations per 100 words. Lower is cleaner.
 | --- | --- | --- |
 | `en/samples/baseline.md` | 29.94 | 49 words |
 | `en/samples/ste.md` | 0.83 | 14 words |
-| `ru/samples/baseline.md` | 33.33 | 27 words |
+| `ru/samples/baseline.md` | 34.19 | 27 words |
 | `ru/samples/utr.md` | 0.00 | 11 words |
 
 Read `RESULTS.md` before you quote these numbers. Two texts per language is a
@@ -243,11 +243,11 @@ python3 en/ste-lint.py --only slop docs/draft.md
 ```
 
 ```text
-baseline.md            words=  117 total=   39 per100w= 33.33 maxsent= 27 slop=   15 cl=   24
+baseline.md            words=  117 total=   40 per100w= 34.19 maxsent= 27 slop=   16 cl=   24
 ```
 
 The split changes what you do next. In `ru/samples/baseline.md`, 24 of the 39
-findings are structural, so a search for banned words finds 15 and misses the
+findings are structural, so a search for banned words finds 16 and misses the
 larger half. `--only slop` and `--only cl` gate on one component alone, which
 helps when a document class tolerates long sentences but not marketing language.
 

@@ -45,7 +45,7 @@ the violations fell from 52 to 47. The sample text was not touched.
 
 | File | Words | Violations | Score | Longest sentence |
 | --- | --- | --- | --- | --- |
-| `ru/samples/baseline.md` | 117 | 39 | 33.33 | 27 words |
+| `ru/samples/baseline.md` | 117 | 40 | 34.19 | 27 words |
 | `ru/samples/utr.md` | 94 | 0 | 0.00 | 11 words |
 
 > These Russian numbers are **post-#34**: the technical-register allowlist

@@ -18,7 +18,7 @@ Create .github/workflows/lint-docs.yml with checkout, Python setup, and linting 
 
 ### With Quality Threshold
 
-Add --max-score parameter to fail builds when documentation quality falls below threshold.
+Pass --max 3 to fail the build when a file scores above the threshold; the score is violations per 100 words, so lower is cleaner.
 
 ### With Custom Rules
 
@@ -49,9 +49,9 @@ Add lint script to .travis.yml with Python 3.11.
 ### 1. Set Appropriate Thresholds
 
 Different document types may have different quality requirements:
-- API documentation: max-score 3.0 (strict)
-- User guides: max-score 5.0 (moderate)
-- Internal docs: max-score 8.0 (relaxed)
+- API documentation: --max 3.0 (strict)
+- User guides: --max 5.0 (moderate)
+- Internal docs: --max 8.0 (relaxed)
 
 ### 2. Use Custom Rules
 
@@ -59,7 +59,7 @@ Create project-specific rules for consistency in .anti-slop/rules.yaml
 
 ### 3. Generate Reports
 
-Save quality metrics for tracking with --format json and --output parameters.
+Save quality metrics with --json (one object per file) and redirect stdout to a file; --format github writes workflow annotations instead.
 
 ### 4. Gradual Adoption
 
@@ -73,7 +73,7 @@ Use HTML comments to exclude specific sections from linting.
 
 ### Multi-Language Projects
 
-Check different language files with appropriate --lang settings.
+Point 	ools/aslint/lint_tool.py at the file with --lang ru|es|de|fr, or call that language's linter directly. The five single-language linters take no --lang.
 
 ### Parallel Processing
 
@@ -113,6 +113,6 @@ Export metrics to monitoring systems in JSON format.
 
 ## Related
 
-- [Custom Rules](CUSTOM_RULES.md) - Define project-specific patterns
+- [Custom rules](../tools/README.md) - Define project-specific patterns
 - [Usage Guide](USAGE.md) - General usage instructions
 - [Examples Walkthrough](EXAMPLES_WALKTHROUGH.md) - Step-by-step examples

@@ -72,7 +72,9 @@ command ran unless its output is in front of you.
 - No copy of the ASD-STE100 specification text. It is copyrighted. Mechanics
   only.
 - No new language until an existing one has a real eval run behind it.
-- No web service, no package, no plugin. The kit is files and two scripts.
+- No web service. The shipped surfaces are the five per-language linters, the
+  package in `pyproject.toml`, the pre-commit plugin and the MCP server in
+  `tools/aslint/mcp_server.py`. A new surface needs a decision, not a commit.
 
 ## When a part of this repository should be removed
 

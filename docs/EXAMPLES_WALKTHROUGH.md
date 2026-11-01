@@ -45,4 +45,4 @@ Install pre-commit and configure to automatically check files before commit.
 
 - Review Architecture.md
 - Check examples/ directory
-- Read TROUBLESHOOTING.md
+- Read docs/CICD_INTEGRATION.md for pipeline wiring

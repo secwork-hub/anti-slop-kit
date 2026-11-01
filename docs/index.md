@@ -37,8 +37,6 @@ The API documentation is automatically generated from docstrings using pdoc.
 
 ## Additional Resources
 
-- [Troubleshooting](TROUBLESHOOTING.md) - Common issues and solutions
-- [Migration Guide](MIGRATION.md) - Upgrading from previous versions
 - [i18n Guide](i18n.md) - Internationalization support
 - [Green PR Checklist](green-pr-checklist.md) - PR submission guidelines
 

@@ -804,6 +804,26 @@ def select(rows, only):
     return [row for row in rows if (row[1] in SLOP_CATEGORIES) == want_slop]
 
 
+LEVELS = {
+    # error: читатель поступит по тексту неправильно (маркетинговое утверждение,
+    # которого текст не подтверждает). warning: текст понятен, но тяжёл.
+    # note не ставится: вывод --excess не входит в балл и в SARIF не попадает.
+    "marketing_language": "error",
+    "long_sentence": "warning",
+    "long_paragraph": "warning",
+    "passive_voice": "warning",
+    "nominalization": "warning",
+    "gerund": "warning",
+    "clerical_phrase": "warning",
+    "ai_slop": "warning",
+}
+
+
+def rule_level(rule_id):
+    """Уровень SARIF для правила. Неизвестное правило гейтит как warning."""
+    return LEVELS.get(rule_id, "warning")
+
+
 def format_sarif(name, r, text, only):
     """Форматировать результаты как SARIF 2.1.0 для интеграции с enterprise инструментами."""
     # Определить правила на основе категорий нарушений
@@ -856,6 +876,9 @@ def format_sarif(name, r, text, only):
         },
     ]
 
+    for rule in rules:
+        rule["defaultConfiguration"] = {"level": rule_level(rule["id"])}
+
     # Построить результаты из findings
     results = []
     if text is not None:
@@ -868,7 +891,7 @@ def format_sarif(name, r, text, only):
                 {
                     "ruleId": rules[rule_index]["id"],
                     "ruleIndex": rule_index,
-                    "level": "warning",
+                    "level": rule_level(rules[rule_index]["id"]),
                     "message": {"text": f"{match} → {sug}"},
                     "locations": [
                         {

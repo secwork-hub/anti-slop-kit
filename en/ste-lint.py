@@ -1190,6 +1190,27 @@ def select(rows, only):
     return [row for row in rows if (row[1] in SLOP_CATEGORIES) == want_slop]
 
 
+LEVELS = {
+    # error: a reader would act on the text wrongly (the STE list forbids the
+    # word; a marketing adjective claims what the text cannot support).
+    # warning: readable but heavy. Nothing here earns `note`: --excess output
+    # is advisory, never scored, and never reaches SARIF.
+    "banned_word": "error",
+    "marketing_adjective": "error",
+    "long_sentence": "warning",
+    "long_paragraph": "warning",
+    "passive_voice": "warning",
+    "nominalization": "warning",
+    "modal_hedge": "warning",
+    "ai_slop": "warning",
+}
+
+
+def rule_level(rule_id):
+    """SARIF level for a rule. Unknown rules gate as warnings, not errors."""
+    return LEVELS.get(rule_id, "warning")
+
+
 def format_sarif(name, r, text, only):
     """Format results as SARIF 2.1.0 for enterprise tool integration."""
     # Define rules based on violation categories
@@ -1242,6 +1263,9 @@ def format_sarif(name, r, text, only):
         },
     ]
 
+    for rule in rules:
+        rule["defaultConfiguration"] = {"level": rule_level(rule["id"])}
+
     # Build results from findings
     results = []
     if text is not None:
@@ -1259,7 +1283,7 @@ def format_sarif(name, r, text, only):
                 {
                     "ruleId": rules[rule_index]["id"],
                     "ruleIndex": rule_index,
-                    "level": "warning",
+                    "level": rule_level(rules[rule_index]["id"]),
                     "message": {"text": f"{match} → {sug}"},
                     "locations": [
                         {

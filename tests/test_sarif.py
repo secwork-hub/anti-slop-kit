@@ -128,8 +128,9 @@ fast-paced world.
             self.assertIn("message", result)
             self.assertIn("locations", result)
 
-            # Level must be warning
-            self.assertEqual(result["level"], "warning")
+            # Level comes from the rule, not from a constant: a banned word
+            # is an error, a long sentence is a warning.
+            self.assertIn(result["level"], ("error", "warning"))
 
             # Message must have text
             self.assertIn("text", result["message"])
@@ -201,6 +202,27 @@ class TestSARIFCommandLine(unittest.TestCase):
         code, _, err = self.call(en, ["--format", "bogus", str(ROOT / "en/samples/ste.md")])
         self.assertEqual(code, 2)
         self.assertIn("ERROR", err)
+
+    def test_rule_level_separates_a_wrong_word_from_a_long_sentence(self):
+        """SARIF level answers "does a CI gate stop here?".
+
+        Both linters used to stamp every result "warning", so a consumer could
+        not tell a banned word from a 25-word sentence. The decision recorded
+        in card t_bb7f8915: error for rules that make the text wrong, warning
+        for mechanics, and the level is declared on the rule itself so a
+        consumer can filter before a result arrives.
+        """
+        text = "It is important to note that utilization is leveraged by the team.\n"
+        blob = format_sarif("draft.md", lint(text), text, None)
+        rules = {r["id"]: r for r in blob["runs"][0]["tool"]["driver"]["rules"]}
+
+        self.assertEqual(rules["banned_word"]["defaultConfiguration"]["level"], "error")
+        self.assertEqual(rules["long_sentence"]["defaultConfiguration"]["level"], "warning")
+
+        for result in blob["runs"][0]["results"]:
+            self.assertEqual(
+                result["level"], rules[result["ruleId"]]["defaultConfiguration"]["level"]
+            )
 
 
 if __name__ == "__main__":

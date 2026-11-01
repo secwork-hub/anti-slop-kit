@@ -73,12 +73,6 @@ for f in $STAGED; do
     continue
   fi
   case "$f" in
-    examples/*/before*.md|*/samples/baseline.md)
-      echo "anti-slop: skipping $f (slop by design)"
-      continue
-      ;;
-  esac
-  case "$f" in
     ru/*|*.ru.md) linter="$ROOT/ru/ru-ste-lint.py" ;;
     es/*|*.es.md) linter="$ROOT/es/es-ste-lint.py" ;;
     de/*|*.de.md) linter="$ROOT/de/de-ste-lint.py" ;;

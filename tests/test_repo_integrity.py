@@ -29,6 +29,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKIP_DIRS = {
     ".git",
     ".cache",
+    # Maintainer scratch (throwaway venvs, built wheels) is not repository text,
+    # and it is 65 MB of it: judging it painted three checks red for files no
+    # commit ever carries.
+    ".tmp",
     "__pycache__",
     ".pytest_cache",
     ".venv",
@@ -88,6 +92,15 @@ class RepositoryBytes(unittest.TestCase):
         self.assertIn("ste-lint.py", names)
         self.assertIn("ru-ste-lint.py", names)
         self.assertGreater(len(self.files), 10)
+
+    def test_scratch_under_tmp_is_skipped(self):
+        """Scratch is not judged, and the skip is proven, not assumed."""
+        offenders = [
+            p.relative_to(ROOT)
+            for p in self.files
+            if ".tmp" in p.relative_to(ROOT).parts
+        ]
+        self.assertEqual(offenders, [])
 
     def test_every_file_is_valid_utf8(self):
         for path in self.files:

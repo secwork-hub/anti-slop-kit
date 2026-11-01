@@ -25,6 +25,11 @@ bandit-report.json
 .venv/
 venv/
 
+# Maintainer scratch: throwaway venvs, built wheels, one-off probes. Sixty-five
+# megabytes that are never part of the kit, so they must reach neither a commit
+# nor the byte checks in tests/test_repo_integrity.py.
+.tmp/
+
 # OS
 .DS_Store
 Thumbs.db

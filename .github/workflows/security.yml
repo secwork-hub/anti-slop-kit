@@ -27,7 +27,7 @@ jobs:
         run: bandit -r . -x ./tests,./examples -f json -o bandit-report.json || true
       
       - name: Upload bandit report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bandit-report
@@ -53,7 +53,7 @@ jobs:
         run: safety check --json > safety-report.json || true
       
       - name: Upload safety report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: safety-report
@@ -71,7 +71,7 @@ jobs:
         run: semgrep --config=auto --json --output=semgrep-report.json . || true
       
       - name: Upload semgrep report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: semgrep-report
@@ -95,7 +95,7 @@ jobs:
         run: pip-audit --format json > pip-audit-report.json || true
       
       - name: Upload pip-audit report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pip-audit-report

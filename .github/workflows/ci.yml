@@ -35,7 +35,7 @@ requirements*.txt", python-version: "${{ matrix.python-version }}"}
           mkdir -p reports
           bandit -r tools/ evals/ hooks/ -f json -o reports/bandit-report.json || echo '{"results": []}' > reports/bandit-report.json
       - name: Upload security report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with: {name: security-report, path: reports/}
   self-lint:

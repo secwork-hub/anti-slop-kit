@@ -39,7 +39,7 @@ jobs:
           echo "API documentation generated in docs/api/"
       
       - name: Upload documentation artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: api-documentation
           path: docs/api/

@@ -461,3 +461,9 @@ Other tools for improving writing quality:
 Direction is set by dogfooding the kit on its own repository. Shipped in
 0.4.0: the MCP server, baseline gating, the write-time gate, and the
 per-rule off switch.
+
+## Related Zero-Dependency Tools
+
+- [mcp-budget](https://github.com/secwork-hub/mcp-budget) — Zero-dependency Rust CLI & GitHub Action auditing MCP, Skills, and Rules token budgets (`--format github`, `--format html`, redacted secret checks).
+- [tg-slopcheck-serverless](https://github.com/secwork-hub/tg-slopcheck-serverless) — Zero-dependency RU/EN AI-slop checker bot & Mini App (`@prfabr_slopcheck_bot`).
+- [audio-pack-qc](https://github.com/secwork-hub/audio-pack-qc) — Zero-dependency Rust CLI & GitHub Action for offline WAV BS.1770-4 LUFS, true peak & cover release pack QC.
